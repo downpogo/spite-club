@@ -8,10 +8,12 @@ export function ChallengeDetails({
   challenge,
   isJoining,
   onJoin,
+  onCheckIn,
 }: {
   challenge: ChallengeSummary;
   isJoining: boolean;
   onJoin: () => void;
+  onCheckIn: () => void;
 }) {
   return (
     <section className="club-content challenge-details-content" aria-label="Challenge details">
@@ -60,6 +62,28 @@ export function ChallengeDetails({
             <p>
               <strong>You joined this Challenge.</strong>
             </p>
+            {challenge.checkInStatus === "available" && (
+              <div className="joined-action">
+                <ClubButton onClick={onCheckIn}>Check in</ClubButton>
+              </div>
+            )}
+            {challenge.checkInStatus === "checked_in" && (
+              <div className="joined-action">
+                <span className="checkin-done">Checked in today</span>
+              </div>
+            )}
+            {challenge.checkInStatus === "before_start" && (
+              <div className="joined-action">
+                <span className="checkin-state">
+                  Check-in opens on {formatChallengeDate(challenge.startDate)}.
+                </span>
+              </div>
+            )}
+            {challenge.checkInStatus === "after_end" && (
+              <div className="joined-action">
+                <span className="checkin-state">This Challenge has ended.</span>
+              </div>
+            )}
           </div>
         ) : (
           <div className="join-action">

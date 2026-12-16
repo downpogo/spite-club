@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CHECK_IN_ATTACHMENT_MAX_BASE64_LENGTH } from "@/lib/check-in-image";
 
 const isoDate = z.iso.date("Date must be a valid calendar date in YYYY-MM-DD format.");
 
@@ -22,8 +23,20 @@ export const challengeSchema = z.object({
   updatedAt: z.date(),
 });
 
+export const checkInStatusSchema = z.enum([
+  "not_joined",
+  "before_start",
+  "after_end",
+  "available",
+  "checked_in",
+]);
+
 export const challengeSummarySchema = challengeSchema.extend({
   isJoined: z.boolean(),
+  elapsedDays: z.number().int().nonnegative(),
+  challengeDate: isoDate,
+  checkInStatus: checkInStatusSchema,
+  checkedInAt: z.date().nullable(),
 });
 
 export const participantPreviewSchema = z.object({
@@ -36,7 +49,6 @@ export const participantPreviewSchema = z.object({
 });
 
 export const challengeCardSchema = challengeSummarySchema.extend({
-  elapsedDays: z.number().int().nonnegative(),
   participants: z.array(participantPreviewSchema).max(3),
 });
 
@@ -71,7 +83,34 @@ export const joinChallengeResponseSchema = z.object({
   isJoined: z.literal(true),
 });
 
+export const createCheckInInputSchema = z.object({
+  challengeId: z.string("Challenge ID is required.").trim().min(1).max(100),
+  note: z
+    .string()
+    .trim()
+    .max(1000, "Note must be 1,000 characters or fewer.")
+    .nullish()
+    .transform((note) => note || null),
+  attachment: z
+    .base64("The attachment could not be read. Please choose it again.")
+    .max(CHECK_IN_ATTACHMENT_MAX_BASE64_LENGTH, "Attachment must be 5 MB or smaller.")
+    .nullish()
+    .transform((attachment) => attachment || null),
+});
+
+export const checkInResponseSchema = z.object({
+  id: z.string(),
+  challengeId: z.string(),
+  challengeDate: isoDate,
+  note: z.string().nullable(),
+  attachmentKey: z.string().nullable(),
+  createdAt: z.date(),
+});
+
 export type ChallengeSummary = z.infer<typeof challengeSummarySchema>;
 export type ChallengeCardData = z.infer<typeof challengeCardSchema>;
 export type ParticipantPreview = z.infer<typeof participantPreviewSchema>;
 export type CreateChallengeInput = z.infer<typeof createChallengeInputSchema>;
+export type CreateCheckInInput = z.infer<typeof createCheckInInputSchema>;
+export type CheckInResponse = z.infer<typeof checkInResponseSchema>;
+export type CheckInStatus = z.infer<typeof checkInStatusSchema>;

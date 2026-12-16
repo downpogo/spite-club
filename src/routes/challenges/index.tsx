@@ -3,12 +3,15 @@ import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { AppShell } from "@/components/challenges/app-shell";
 import { ChallengeCard, LoadingChallengeCards } from "@/components/challenges/challenge-card";
+import { CheckInConfetti } from "@/components/challenges/check-in-confetti";
+import { CheckInDialog } from "@/components/challenges/check-in-dialog";
 import { CreateChallengeDialog } from "@/components/challenges/create-challenge-dialog";
 import { EmptyChallenges } from "@/components/challenges/empty-challenges";
 import { RequestError } from "@/components/challenges/request-error";
 import { ClubButton } from "@/components/ui/club-button";
 import { useFailureToast } from "@/components/ui/toast";
 import { challengeListQuery, loadChallengeViewer, viewerQuery } from "@/lib/challenge-queries";
+import type { ChallengeCardData } from "@/lib/challenge-validation";
 
 export const Route = createFileRoute("/challenges/")({
   head: () => ({ meta: [{ title: "Challenges — Spite Club" }] }),
@@ -23,6 +26,8 @@ export const Route = createFileRoute("/challenges/")({
 
 function ChallengesPage() {
   const [createOpen, setCreateOpen] = useState(false);
+  const [checkInChallenge, setCheckInChallenge] = useState<ChallengeCardData | null>(null);
+  const [confettiKey, setConfettiKey] = useState(0);
   const viewer = useQuery(viewerQuery);
   const challenges = useQuery({
     ...challengeListQuery,
@@ -70,13 +75,26 @@ function ChallengesPage() {
           ) : (
             <div className="challenge-grid">
               {challenges.data.map((challenge) => (
-                <ChallengeCard key={challenge.id} challenge={challenge} />
+                <ChallengeCard
+                  key={challenge.id}
+                  challenge={challenge}
+                  onCheckIn={() => setCheckInChallenge(challenge)}
+                />
               ))}
             </div>
           )}
         </section>
       )}
       {isAdmin && <CreateChallengeDialog open={createOpen} onClose={() => setCreateOpen(false)} />}
+      {checkInChallenge && (
+        <CheckInDialog
+          challenge={checkInChallenge}
+          open
+          onClose={() => setCheckInChallenge(null)}
+          onCheckedIn={() => setConfettiKey(Date.now())}
+        />
+      )}
+      {confettiKey > 0 && <CheckInConfetti key={confettiKey} onDone={() => setConfettiKey(0)} />}
     </AppShell>
   );
 }

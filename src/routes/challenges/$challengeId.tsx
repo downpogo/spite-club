@@ -1,7 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Navigate } from "@tanstack/react-router";
+import { useState } from "react";
 import { AppShell } from "@/components/challenges/app-shell";
 import { ChallengeDetails } from "@/components/challenges/challenge-details";
+import { CheckInConfetti } from "@/components/challenges/check-in-confetti";
+import { CheckInDialog } from "@/components/challenges/check-in-dialog";
 import { RequestError } from "@/components/challenges/request-error";
 import { useFailureToast, useToast } from "@/components/ui/toast";
 import {
@@ -10,6 +13,7 @@ import {
   loadChallengeViewer,
   viewerQuery,
 } from "@/lib/challenge-queries";
+import { getChallengeDayStateForDate } from "@/lib/challenge-format";
 import { joinChallenge } from "@/lib/challenges.functions";
 
 export const Route = createFileRoute("/challenges/$challengeId")({
@@ -24,6 +28,8 @@ export const Route = createFileRoute("/challenges/$challengeId")({
 
 function ChallengeDetailsPage() {
   const { challengeId } = Route.useParams();
+  const [checkInOpen, setCheckInOpen] = useState(false);
+  const [confettiKey, setConfettiKey] = useState(0);
   const queryClient = useQueryClient();
   const toast = useToast();
   const viewer = useQuery(viewerQuery);
@@ -35,10 +41,19 @@ function ChallengeDetailsPage() {
     networkMode: "always",
     mutationFn: () => joinChallenge({ data: { challengeId } }),
     onSuccess: ({ challengeId: joinedId, isJoined }) => {
-      queryClient.setQueryData(
-        challengeDetailsQuery(joinedId).queryKey,
-        (current) => current && { ...current, isJoined },
-      );
+      queryClient.setQueryData(challengeDetailsQuery(joinedId).queryKey, (current) => {
+        if (!current) return current;
+        const dayState = getChallengeDayStateForDate(
+          current.startDate,
+          current.durationDays,
+          current.challengeDate,
+        );
+        return {
+          ...current,
+          isJoined,
+          checkInStatus: dayState === "active" ? ("available" as const) : dayState,
+        };
+      });
       return queryClient.invalidateQueries({ queryKey: challengeListQuery.queryKey });
     },
     onError: () => {
@@ -78,8 +93,18 @@ function ChallengeDetailsPage() {
           challenge={challenge.data}
           isJoining={join.isPending}
           onJoin={() => join.mutate()}
+          onCheckIn={() => setCheckInOpen(true)}
         />
       )}
+      {challenge.data && (
+        <CheckInDialog
+          challenge={challenge.data}
+          open={checkInOpen}
+          onClose={() => setCheckInOpen(false)}
+          onCheckedIn={() => setConfettiKey(Date.now())}
+        />
+      )}
+      {confettiKey > 0 && <CheckInConfetti key={confettiKey} onDone={() => setConfettiKey(0)} />}
     </AppShell>
   );
 }

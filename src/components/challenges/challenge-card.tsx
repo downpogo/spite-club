@@ -1,9 +1,16 @@
 import { Link } from "@tanstack/react-router";
 import { useId } from "react";
+import { CheckInIconButton } from "@/components/challenges/check-in-icon-button";
 import { ParticipantAvatar } from "@/components/challenges/participant-avatar";
 import type { ChallengeCardData } from "@/lib/challenge-validation";
 
-export function ChallengeCard({ challenge }: { challenge: ChallengeCardData }) {
+export function ChallengeCard({
+  challenge,
+  onCheckIn,
+}: {
+  challenge: ChallengeCardData;
+  onCheckIn: () => void;
+}) {
   const footerId = useId();
 
   return (
@@ -43,6 +50,15 @@ export function ChallengeCard({ challenge }: { challenge: ChallengeCardData }) {
           )}
         </div>
       </Link>
+      {(challenge.checkInStatus === "available" || challenge.checkInStatus === "checked_in") && (
+        <div className="challenge-card-action">
+          <CheckInIconButton
+            status={challenge.checkInStatus}
+            challengeName={challenge.name}
+            onCheckIn={onCheckIn}
+          />
+        </div>
+      )}
     </article>
   );
 }

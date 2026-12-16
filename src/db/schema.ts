@@ -66,6 +66,25 @@ export const participant = sqliteTable(
   ],
 );
 
+export const checkIn = sqliteTable(
+  "check_in",
+  {
+    id: text("id").primaryKey(),
+    participantId: text("participant_id")
+      .notNull()
+      .references(() => participant.id, { onDelete: "cascade" }),
+    note: text("note"),
+    attachmentKey: text("attachment_key"),
+    challengeDate: text("challenge_date").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [
+    uniqueIndex("check_in_participant_date_idx").on(table.participantId, table.challengeDate),
+  ],
+);
+
 export const session = sqliteTable(
   "session",
   {

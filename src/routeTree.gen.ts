@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AttachmentsSplatRouteImport } from './routes/attachments/$'
 import { Route as ChallengesIndexRouteImport } from './routes/challenges/index'
 import { Route as ChallengesChallengeIdRouteImport } from './routes/challenges/$challengeId'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
@@ -17,6 +18,11 @@ import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AttachmentsSplatRoute = AttachmentsSplatRouteImport.update({
+  id: '/attachments/$',
+  path: '/attachments/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ChallengesIndexRoute = ChallengesIndexRouteImport.update({
@@ -37,12 +43,14 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/attachments/$': typeof AttachmentsSplatRoute
   '/challenges/$challengeId': typeof ChallengesChallengeIdRoute
   '/challenges/': typeof ChallengesIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/attachments/$': typeof AttachmentsSplatRoute
   '/challenges/$challengeId': typeof ChallengesChallengeIdRoute
   '/challenges': typeof ChallengesIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -50,18 +58,30 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/attachments/$': typeof AttachmentsSplatRoute
   '/challenges/$challengeId': typeof ChallengesChallengeIdRoute
   '/challenges/': typeof ChallengesIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/challenges/$challengeId' | '/challenges/' | '/api/auth/$'
+  fullPaths:
+    | '/'
+    | '/attachments/$'
+    | '/challenges/$challengeId'
+    | '/challenges/'
+    | '/api/auth/$'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/challenges/$challengeId' | '/challenges' | '/api/auth/$'
+  to:
+    | '/'
+    | '/attachments/$'
+    | '/challenges/$challengeId'
+    | '/challenges'
+    | '/api/auth/$'
   id:
     | '__root__'
     | '/'
+    | '/attachments/$'
     | '/challenges/$challengeId'
     | '/challenges/'
     | '/api/auth/$'
@@ -69,6 +89,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AttachmentsSplatRoute: typeof AttachmentsSplatRoute
   ChallengesChallengeIdRoute: typeof ChallengesChallengeIdRoute
   ChallengesIndexRoute: typeof ChallengesIndexRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
@@ -81,6 +102,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/attachments/$': {
+      id: '/attachments/$'
+      path: '/attachments/$'
+      fullPath: '/attachments/$'
+      preLoaderRoute: typeof AttachmentsSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/challenges/': {
@@ -109,6 +137,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AttachmentsSplatRoute: AttachmentsSplatRoute,
   ChallengesChallengeIdRoute: ChallengesChallengeIdRoute,
   ChallengesIndexRoute: ChallengesIndexRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,

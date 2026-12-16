@@ -3,17 +3,30 @@ import { getRequestHeaders, setResponseHeader } from "@tanstack/react-start/serv
 import { env } from "cloudflare:workers";
 import { and, asc, desc, eq, lte, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
-import { challenge, participant, user } from "@/db/schema";
+import { challenge, checkIn, participant, user } from "@/db/schema";
 import { getAuth } from "@/lib/auth.server";
-import { getElapsedChallengeDays } from "@/lib/challenge-format";
+import {
+  getChallengeDayState,
+  getCurrentChallengeDate,
+  getElapsedChallengeDays,
+} from "@/lib/challenge-format";
+import {
+  CHECK_IN_ATTACHMENT_MAX_BYTES,
+  CHECK_IN_IMAGE_SIZE_MESSAGE,
+  CHECK_IN_IMAGE_TYPE_MESSAGE,
+  detectCheckInImage,
+} from "@/lib/check-in-image";
 import {
   challengeCardSchema,
   challengeIdSchema,
   challengeListSchema,
   challengeSummarySchema,
+  checkInResponseSchema,
   createChallengeInputSchema,
+  createCheckInInputSchema,
   joinChallengeResponseSchema,
   viewerSchema,
+  type CheckInStatus,
 } from "@/lib/challenge-validation";
 
 function getDb() {
@@ -66,6 +79,26 @@ async function requireAdmin() {
   return viewer;
 }
 
+function getCheckInFields(
+  challengeData: { startDate: string; durationDays: number },
+  isJoined: boolean,
+  checkedInAt: Date | null,
+  now: Date,
+) {
+  const dayState = getChallengeDayState(challengeData.startDate, challengeData.durationDays, now);
+  let checkInStatus: CheckInStatus = "not_joined";
+  if (isJoined) {
+    checkInStatus = dayState === "active" ? (checkedInAt ? "checked_in" : "available") : dayState;
+  }
+
+  return {
+    elapsedDays: getElapsedChallengeDays(challengeData.startDate, challengeData.durationDays, now),
+    challengeDate: getCurrentChallengeDate(now),
+    checkInStatus,
+    checkedInAt,
+  };
+}
+
 export const getViewer = createServerFn({ method: "GET" }).handler(async () => {
   return viewerSchema.nullable().parse(await findViewer());
 });
@@ -89,13 +122,19 @@ export const listChallenges = createServerFn({ method: "GET" }).handler(async ()
     .innerJoin(user, eq(user.id, participant.userId))
     .as("ordered_participants");
 
+  const now = new Date();
+  const challengeDate = getCurrentChallengeDate(now);
   const [rows, previews] = await Promise.all([
     db
-      .select({ challenge, participantId: participant.id })
+      .select({ challenge, participantId: participant.id, checkedInAt: checkIn.createdAt })
       .from(challenge)
       .leftJoin(
         participant,
         and(eq(participant.challengeId, challenge.id), eq(participant.userId, viewer.id)),
+      )
+      .leftJoin(
+        checkIn,
+        and(eq(checkIn.participantId, participant.id), eq(checkIn.challengeDate, challengeDate)),
       )
       .orderBy(desc(challenge.createdAt)),
     db
@@ -114,16 +153,11 @@ export const listChallenges = createServerFn({ method: "GET" }).handler(async ()
     }
   }
 
-  const now = new Date();
   return challengeListSchema.parse(
     rows.map((row) => ({
       ...row.challenge,
+      ...getCheckInFields(row.challenge, row.participantId !== null, row.checkedInAt, now),
       isJoined: row.participantId !== null,
-      elapsedDays: getElapsedChallengeDays(
-        row.challenge.startDate,
-        row.challenge.durationDays,
-        now,
-      ),
       participants: previewsByChallenge.get(row.challenge.id) ?? [],
     })),
   );
@@ -133,12 +167,20 @@ export const getChallenge = createServerFn({ method: "GET" })
   .validator(challengeIdSchema)
   .handler(async ({ data: challengeId }) => {
     const viewer = await requireUser();
+    const now = new Date();
     const [row] = await getDb()
-      .select({ challenge, participantId: participant.id })
+      .select({ challenge, participantId: participant.id, checkedInAt: checkIn.createdAt })
       .from(challenge)
       .leftJoin(
         participant,
         and(eq(participant.challengeId, challenge.id), eq(participant.userId, viewer.id)),
+      )
+      .leftJoin(
+        checkIn,
+        and(
+          eq(checkIn.participantId, participant.id),
+          eq(checkIn.challengeDate, getCurrentChallengeDate(now)),
+        ),
       )
       .where(eq(challenge.id, challengeId))
       .limit(1);
@@ -149,6 +191,7 @@ export const getChallenge = createServerFn({ method: "GET" })
 
     return challengeSummarySchema.parse({
       ...row.challenge,
+      ...getCheckInFields(row.challenge, row.participantId !== null, row.checkedInAt, now),
       isJoined: row.participantId !== null,
     });
   });
@@ -168,8 +211,8 @@ export const createChallenge = createServerFn({ method: "POST" })
 
     return challengeCardSchema.parse({
       ...created,
+      ...getCheckInFields(created, false, null, new Date()),
       isJoined: false,
-      elapsedDays: getElapsedChallengeDays(created.startDate, created.durationDays, new Date()),
       participants: [],
     });
   });
@@ -198,4 +241,109 @@ export const joinChallenge = createServerFn({ method: "POST" })
       .onConflictDoNothing({ target: [participant.challengeId, participant.userId] });
 
     return joinChallengeResponseSchema.parse({ challengeId, isJoined: true });
+  });
+
+export const createCheckIn = createServerFn({ method: "POST" })
+  .validator(createCheckInInputSchema)
+  .handler(async ({ data }) => {
+    const viewer = await requireUser();
+    const db = getDb();
+    const [membership] = await db
+      .select({ challenge, participantId: participant.id })
+      .from(participant)
+      .innerJoin(challenge, eq(challenge.id, participant.challengeId))
+      .where(and(eq(participant.challengeId, data.challengeId), eq(participant.userId, viewer.id)))
+      .limit(1);
+
+    if (!membership) {
+      throw new Error("Join this Challenge to check in.");
+    }
+
+    const now = new Date();
+    const challengeDate = getCurrentChallengeDate(now);
+    const dayState = getChallengeDayState(
+      membership.challenge.startDate,
+      membership.challenge.durationDays,
+      now,
+    );
+    if (dayState === "before_start") {
+      throw new Error("This Challenge has not started yet.");
+    }
+    if (dayState === "after_end") {
+      throw new Error("This Challenge has ended.");
+    }
+
+    const [existing] = await db
+      .select({ id: checkIn.id })
+      .from(checkIn)
+      .where(
+        and(
+          eq(checkIn.participantId, membership.participantId),
+          eq(checkIn.challengeDate, challengeDate),
+        ),
+      )
+      .limit(1);
+    if (existing) {
+      throw new Error("You already checked in today.");
+    }
+    if (membership.challenge.attachmentRequired && !data.attachment) {
+      throw new Error("Add an attachment to check in.");
+    }
+
+    const checkInId = crypto.randomUUID();
+    let attachmentKey: string | null = null;
+    if (data.attachment) {
+      let bytes: Uint8Array;
+      try {
+        const binary = atob(data.attachment);
+        bytes = new Uint8Array(binary.length);
+        for (let index = 0; index < binary.length; index++) {
+          bytes[index] = binary.charCodeAt(index);
+        }
+      } catch {
+        throw new Error("The attachment could not be read. Please choose it again.");
+      }
+
+      if (bytes.length > CHECK_IN_ATTACHMENT_MAX_BYTES) {
+        throw new Error(CHECK_IN_IMAGE_SIZE_MESSAGE);
+      }
+      const image = detectCheckInImage(bytes);
+      if (!image) {
+        throw new Error(CHECK_IN_IMAGE_TYPE_MESSAGE);
+      }
+
+      attachmentKey = `challenge/${data.challengeId}/${checkInId}.${image.extension}`;
+      try {
+        await env.ATTACHMENTS.put(attachmentKey, bytes, {
+          httpMetadata: { contentType: image.contentType },
+        });
+      } catch {
+        throw new Error("We could not upload your attachment. Please try again.");
+      }
+    }
+
+    let created: typeof checkIn.$inferSelect;
+    try {
+      [created] = await db
+        .insert(checkIn)
+        .values({
+          id: checkInId,
+          participantId: membership.participantId,
+          note: data.note,
+          attachmentKey,
+          challengeDate,
+          createdAt: now,
+        })
+        .returning();
+    } catch (error) {
+      if (attachmentKey) {
+        await env.ATTACHMENTS.delete(attachmentKey).catch(() => undefined);
+      }
+      if (String(error).includes("UNIQUE constraint failed")) {
+        throw new Error("You already checked in today.");
+      }
+      throw new Error("We could not save your Check-in. Please try again.");
+    }
+
+    return checkInResponseSchema.parse({ ...created, challengeId: data.challengeId });
   });

@@ -1,5 +1,6 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { redirect } from "@tanstack/react-router";
+import type { CheckInResponse } from "./challenge-validation";
 import { getChallenge, getViewer, listChallenges } from "./challenges.functions";
 
 const pageQueryDefaults = { staleTime: 30_000, networkMode: "always" } as const;
@@ -22,6 +23,31 @@ export function challengeDetailsQuery(challengeId: string) {
     queryKey: [...challengeListQuery.queryKey, challengeId],
     queryFn: () => getChallenge({ data: { challengeId } }),
   });
+}
+
+export function recordCheckIn(queryClient: QueryClient, created: CheckInResponse) {
+  queryClient.setQueryData(challengeDetailsQuery(created.challengeId).queryKey, (current) =>
+    current
+      ? {
+          ...current,
+          challengeDate: created.challengeDate,
+          checkInStatus: "checked_in" as const,
+          checkedInAt: created.createdAt,
+        }
+      : current,
+  );
+  queryClient.setQueryData(challengeListQuery.queryKey, (current) =>
+    current?.map((challenge) =>
+      challenge.id === created.challengeId
+        ? {
+            ...challenge,
+            challengeDate: created.challengeDate,
+            checkInStatus: "checked_in" as const,
+            checkedInAt: created.createdAt,
+          }
+        : challenge,
+    ),
+  );
 }
 
 export async function loadChallengeViewer(queryClient: QueryClient) {

@@ -27,6 +27,7 @@
   --comic-rule: 6px;
   --comic-dot: 8px;
   --comic-cuff: 12px;
+  --club-space-xs: 4px;
   --club-space-md: 16px;
   --club-gutter: 24px;
   --club-gap: 32px;
@@ -232,6 +233,9 @@ html,
 .challenge-card-link:focus-visible,
 .back-button:focus-visible,
 .dialog-close:focus-visible,
+.checkin-icon:focus-visible,
+.attach-empty:focus-visible,
+.attach-remove:focus-visible,
 .club-field :is(input, textarea, select):focus-visible,
 .club-field .club-select-trigger:focus-visible,
 .club-field .club-date-trigger:focus-visible {
@@ -246,8 +250,17 @@ html,
 
 @media (hover: hover) {
   .club-button[data-tone="primary"]:hover:not(:disabled),
-  .challenge-card:has(.challenge-card-link:hover) {
+  .challenge-card:has(.challenge-card-link:hover),
+  .checkin-icon[data-state="available"]:hover:not(:disabled) {
     box-shadow: var(--comic-rule) var(--comic-rule) 0 var(--club-button-shadow);
+  }
+
+  .attach-empty:hover:not(:disabled) {
+    border-color: var(--club-text);
+  }
+
+  .attach-remove:hover:not(:disabled) {
+    background: var(--club-field);
   }
 }
 
@@ -256,6 +269,10 @@ html,
   grid-template-columns: minmax(0, 1fr);
   gap: var(--club-gutter);
   margin-top: var(--club-gutter);
+}
+
+.challenge-card {
+  position: relative;
 }
 
 .challenge-card,
@@ -285,6 +302,42 @@ html,
   justify-content: space-between;
   gap: var(--club-space-md);
   margin-bottom: var(--club-space-md);
+}
+
+.challenge-card-action {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: var(--club-gutter);
+  inset-inline-end: var(--club-gutter);
+}
+
+.checkin-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: calc(var(--club-space-xl) - var(--comic-dot));
+  height: calc(var(--club-space-xl) - var(--comic-dot));
+  padding: 0;
+  border: var(--club-keyline) solid var(--club-text);
+  border-radius: var(--club-button-radius);
+  background: var(--comic-accent);
+  box-shadow: var(--club-print-offset) var(--club-print-offset) 0 var(--club-button-shadow);
+  color: var(--club-on-accent);
+  cursor: pointer;
+}
+
+.checkin-icon svg {
+  width: calc(var(--club-gutter) - var(--club-space-xs));
+  height: calc(var(--club-gutter) - var(--club-space-xs));
+  stroke-width: 2.8;
+}
+
+.checkin-icon[data-state="done"] {
+  border-color: var(--club-success);
+  background: var(--club-field);
+  box-shadow: none;
+  color: var(--club-success);
+  cursor: default;
 }
 
 .back-button svg,
@@ -516,7 +569,8 @@ html,
 }
 
 .joined-message {
-  grid-template-columns: auto minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
 }
 
@@ -528,6 +582,32 @@ html,
 .joined-message p,
 .join-action p {
   display: grid;
+  gap: var(--club-space-xs);
+}
+
+.joined-message p {
+  flex: 1 1 calc(var(--club-space-2xl) * 3);
+}
+
+.joined-action {
+  flex: 1 1 100%;
+  width: 100%;
+  margin-top: var(--comic-dot);
+}
+
+.joined-action:empty {
+  display: none;
+}
+
+.checkin-done {
+  color: var(--club-success);
+  font-size: var(--club-small-size);
+  font-weight: var(--club-ui-weight);
+}
+
+.checkin-state {
+  color: var(--club-muted);
+  font-size: var(--club-small-size);
 }
 
 .challenge-dialog {
@@ -814,6 +894,151 @@ body:has(.challenge-dialog[open]) {
   font-size: var(--club-small-size);
 }
 
+.checkin-form {
+  display: grid;
+  gap: var(--club-space-md);
+}
+
+.checkin-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--club-space-md);
+  margin-bottom: var(--comic-dot);
+}
+
+.checkin-title-group {
+  display: grid;
+  gap: calc(var(--comic-dot) / 2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.checkin-context {
+  color: var(--club-muted);
+  font-size: var(--club-small-size);
+}
+
+.checkin-form .club-textarea textarea {
+  height: calc(var(--club-field-height) * 2 + var(--club-gutter));
+}
+
+.checkin-actions {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+}
+
+.checkin-error {
+  color: var(--club-type-face);
+  font-size: var(--club-small-size);
+  font-weight: var(--club-sub-weight);
+}
+
+.checkin-error:empty {
+  display: none;
+}
+
+.attachment-picker {
+  display: grid;
+  gap: var(--comic-dot);
+  width: 100%;
+}
+
+.attach-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--comic-dot);
+}
+
+.attach-label {
+  font-size: var(--club-small-size);
+  font-weight: var(--club-ui-weight);
+}
+
+.attachment-input {
+  display: none;
+}
+
+.attach-empty {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--comic-dot);
+  width: 100%;
+  min-height: calc(var(--club-field-height) * 2 + var(--club-gutter));
+  padding: var(--club-space-md);
+  border: var(--club-keyline) dashed var(--club-muted);
+  border-radius: var(--club-button-radius);
+  background: var(--club-field);
+  color: var(--club-text);
+  font-family: var(--club-ui);
+  cursor: pointer;
+}
+
+.attach-empty:disabled,
+.attach-remove:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.attach-empty svg {
+  width: var(--club-heading-size);
+  height: var(--club-heading-size);
+  color: var(--club-muted);
+}
+
+.attach-empty-title {
+  font-size: var(--club-body-size);
+  font-weight: var(--club-ui-weight);
+}
+
+.attach-empty-hint {
+  color: var(--club-muted);
+  font-size: var(--club-small-size);
+}
+
+.attach-frame {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: calc(var(--club-space-2xl) * 3);
+  border: var(--club-keyline) solid var(--club-text);
+  border-radius: var(--club-button-radius);
+  background: var(--club-field);
+}
+
+.attach-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.attach-remove {
+  position: absolute;
+  inset-block-start: var(--comic-cuff);
+  inset-inline-end: var(--comic-cuff);
+  display: grid;
+  place-items: center;
+  width: var(--club-space-xl);
+  height: var(--club-space-xl);
+  padding: 0;
+  border: var(--club-keyline) solid var(--club-text);
+  border-radius: 50%;
+  background: var(--club-panel);
+  box-shadow: var(--club-print-offset) var(--club-print-offset) 0 var(--club-button-shadow);
+  color: var(--club-text);
+  cursor: pointer;
+}
+
+.attach-remove svg {
+  width: var(--club-gutter);
+  height: var(--club-gutter);
+  stroke-width: 2.8;
+}
+
 .request-error,
 .page-loading {
   display: grid;
@@ -874,10 +1099,6 @@ body:has(.challenge-dialog[open]) {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: baseline;
     gap: var(--club-space-md);
-  }
-
-  .joined-message {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 

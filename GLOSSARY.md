@@ -28,9 +28,9 @@ _Avoid_: Player, contestant
 A **Participant**’s record of meeting a **Challenge** goal for a given period. The action is “check in.”
 _Avoid_: Post, submission
 
-**Caption**:
-The required text that describes what a **Participant** accomplished in a **Check-in**.
-_Avoid_: Description
+**Note**:
+Optional text that describes what a **Participant** accomplished in a **Check-in**.
+_Avoid_: Caption, Description
 
 **Attachment**:
 A file that supports a **Check-in**, such as a screenshot of a step count. A **Challenge** can require an **Attachment**.
