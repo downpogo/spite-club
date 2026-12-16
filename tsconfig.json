@@ -7,10 +7,10 @@
       "@/*": ["./src/*"]
     },
     "jsx": "react-jsx",
-    "types": ["vite/client"],
+    "types": ["vite/client", "@cloudflare/workers-types"],
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["src", "alchemy.run.ts", "vite.config.ts"]
+  "include": ["src", "alchemy.run.ts", "drizzle.config.ts", "vite.config.ts"]
 }

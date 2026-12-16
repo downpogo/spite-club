@@ -5,5 +5,8 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   resolve: { tsconfigPaths: true },
+  environments: {
+    ssr: { build: { rolldownOptions: { external: ["cloudflare:workers"] } } },
+  },
   plugins: [tailwindcss(), tanstackStart(), react()],
 });

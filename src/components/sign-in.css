@@ -1,0 +1,140 @@
+.sign-in {
+  --comic-ink: #1b1720;
+  --title-face: #fc503c;
+  --speckle: var(--title-face);
+  --button-shadow: var(--comic-ink);
+  --cutout: transparent;
+
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  min-height: 100dvh;
+  padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+  font-family: "DM Sans Variable", sans-serif;
+  line-height: 1.4;
+  text-align: center;
+  -webkit-font-smoothing: antialiased;
+}
+
+.sign-in::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.23;
+  background: radial-gradient(circle, var(--speckle) 20%, transparent 24%) 0 0 / 8px 8px;
+  mask-image:
+    radial-gradient(ellipse 48vmin 42vmin at top left, black, transparent),
+    radial-gradient(ellipse 48vmin 42vmin at bottom right, black, transparent);
+}
+
+.sign-in-content {
+  position: relative;
+  container-type: inline-size;
+  width: min(100%, 464px);
+}
+
+.sign-in-content p,
+.google-sign-in {
+  letter-spacing: -0.025em;
+}
+
+.club-title {
+  display: flex;
+  justify-content: center;
+  white-space: nowrap;
+  transform: rotate(-4deg);
+  font:
+    400 25cqi/1 "Bangers",
+    sans-serif;
+  letter-spacing: 0.035em;
+  color: var(--title-face);
+  -webkit-text-stroke: 0.075em var(--comic-ink);
+  paint-order: stroke fill;
+  filter: drop-shadow(0.025em 0.044em 0 var(--comic-ink)) drop-shadow(0.018em 0 0 var(--cutout))
+    drop-shadow(-0.018em 0 0 var(--cutout)) drop-shadow(0 -0.018em 0 var(--cutout))
+    drop-shadow(0 0.028em 0 var(--cutout));
+}
+
+.google-sign-in {
+  display: flex;
+  margin-inline: auto;
+  width: min(100%, 300px);
+  height: auto;
+  min-height: 58px;
+  margin-top: 32px;
+  padding: 12px 24px;
+  gap: 12px;
+  cursor: pointer;
+  touch-action: manipulation;
+  color: var(--comic-ink);
+  background: white;
+  border: 2.5px solid var(--comic-ink);
+  border-radius: 13px;
+  box-shadow: 4px 4px 0 var(--button-shadow);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.4;
+  transition:
+    transform 120ms,
+    box-shadow 120ms;
+}
+
+@media (hover: hover) {
+  .google-sign-in:hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 5px 5px 0 var(--button-shadow);
+  }
+}
+
+.google-sign-in:active {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0 var(--button-shadow);
+}
+
+.google-sign-in:focus-visible {
+  outline: 4px solid var(--title-face);
+  outline-offset: 6px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .sign-in {
+    --title-face: #ff5342;
+    --speckle: #ff6354;
+    --cutout: #fff5de;
+    --button-shadow: #ffce32;
+  }
+
+  .sprinter {
+    filter: drop-shadow(0.42cqi 0 0 var(--cutout)) drop-shadow(-0.42cqi 0 0 var(--cutout))
+      drop-shadow(0 0.42cqi 0 var(--cutout)) drop-shadow(0 -0.42cqi 0 var(--cutout));
+  }
+}
+
+@media (min-width: 720px) {
+  .google-sign-in {
+    margin-top: 40px;
+  }
+}
+
+@media (max-height: 510px) {
+  .sign-in {
+    padding-block: 12px;
+  }
+
+  .sign-in-content {
+    max-width: clamp(240px, (100svh - 134px) * 1.45, 464px);
+  }
+
+  .google-sign-in {
+    margin-top: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .google-sign-in {
+    transition: none;
+  }
+}

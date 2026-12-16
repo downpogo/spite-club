@@ -1,12 +1,26 @@
 import * as Alchemy from "alchemy";
 import * as Cloudflare from "@alchemy.run/cloudflare";
+import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
+
+const Database = Cloudflare.D1.Database("Database", {
+  migrations: "./drizzle",
+  primaryLocationHint: "apac",
+});
 
 export const Website = Cloudflare.Website.Vite(
   "Worker",
   Effect.map(Alchemy.Stage, (stage) => ({
     name:
       stage === "prod" ? "spite-club" : `spite-club-${stage.toLowerCase().replaceAll("_", "-")}`,
+    dev: { port: 1337, strictPort: true },
+    env: {
+      DB: Database,
+      BETTER_AUTH_URL: Cloudflare.Worker.URL,
+      BETTER_AUTH_SECRET: Config.Redacted("BETTER_AUTH_SECRET"),
+      GOOGLE_CLIENT_ID: Config.NonEmptyString("GOOGLE_CLIENT_ID"),
+      GOOGLE_CLIENT_SECRET: Config.Redacted("GOOGLE_CLIENT_SECRET"),
+    },
   })),
 );
 
