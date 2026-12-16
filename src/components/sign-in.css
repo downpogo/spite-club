@@ -12,7 +12,7 @@
   min-height: 100dvh;
   padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
     max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
-  font-family: "DM Sans Variable", sans-serif;
+  font-family: var(--font-sans);
   line-height: 1.4;
   text-align: center;
   -webkit-font-smoothing: antialiased;
@@ -46,9 +46,7 @@
   justify-content: center;
   white-space: nowrap;
   transform: rotate(-4deg);
-  font:
-    400 25cqi/1 "Bangers",
-    sans-serif;
+  font: 400 25cqi/1 var(--font-display);
   letter-spacing: 0.035em;
   color: var(--title-face);
   -webkit-text-stroke: 0.075em var(--comic-ink);

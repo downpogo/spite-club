@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRootRoute, HeadContent, Scripts } from "@tanstack/react-router";
+import bangersFont from "@fontsource/bangers/files/bangers-latin-400-normal.woff2?url";
 import { useState, type ReactNode } from "react";
 import styles from "../styles.css?url";
 
@@ -11,7 +12,16 @@ export const Route = createRootRoute({
       { name: "color-scheme", content: "light dark" },
       { title: "Spite Club" },
     ],
-    links: [{ rel: "stylesheet", href: styles }],
+    links: [
+      {
+        rel: "preload",
+        href: bangersFont,
+        as: "font",
+        type: "font/woff2",
+        crossOrigin: "anonymous",
+      },
+      { rel: "stylesheet", href: styles },
+    ],
   }),
   shellComponent: RootDocument,
 });
