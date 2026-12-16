@@ -1,0 +1,932 @@
+:root {
+  --club-surface: var(--background);
+  --club-text: var(--foreground);
+  --club-ui: var(--font-sans);
+  --comic-dialogue: var(--font-display);
+  --comic-ink: #1b1720;
+  --comic-accent: #ffce32;
+  --comic-sea: #5ec8f0;
+  --comic-land: #96d85f;
+  --club-on-accent: var(--comic-ink);
+  --club-panel: #fff2d4;
+  --club-field: #fff;
+  --club-muted: #625b58;
+  --club-scroll-thumb: #9c9182;
+  --club-scroll-width: 4px;
+  --club-overlay: #1b1720a6;
+  --club-type-face: #fc503c;
+  --club-success: #386623;
+  --club-button-shadow: var(--comic-ink);
+  --club-die-cut: transparent;
+  --club-speckle: var(--club-type-face);
+  --club-dot-fade: 0.115;
+  --club-keyline: 2.5px;
+  --club-button-radius: 13px;
+  --club-card-radius: 18px;
+  --club-print-offset: 4px;
+  --comic-rule: 6px;
+  --comic-dot: 8px;
+  --comic-cuff: 12px;
+  --club-space-md: 16px;
+  --club-gutter: 24px;
+  --club-gap: 32px;
+  --club-breath: 40px;
+  --club-space-xl: 48px;
+  --club-space-2xl: 64px;
+  --club-field-height: 52px;
+  --club-cta-height: 58px;
+  --club-header-height: 76px;
+  --club-cta-width: 300px;
+  --club-art-width: 464px;
+  --club-dialog-width: 560px;
+  --club-detail-width: 840px;
+  --club-content-width: 1120px;
+  --club-small-size: 14px;
+  --club-body-size: 16px;
+  --club-ui-size: 17px;
+  --club-card-title-size: 22px;
+  --club-heading-size: 24px;
+  --comic-setup: 48px;
+  --club-body-leading: 1.4;
+  --club-heading-leading: 1.2;
+  --club-ui-weight: 700;
+  --club-sub-weight: 600;
+  --comic-tracking: 0.035em;
+  --club-tight: -0.025em;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --club-panel: #211f27;
+    --club-field: var(--club-surface);
+    --club-muted: #c8c0b2;
+    --club-scroll-thumb: #66616a;
+    --club-overlay: #000000b3;
+    --club-type-face: #ff5342;
+    --club-success: var(--comic-land);
+    --club-button-shadow: var(--comic-accent);
+    --club-die-cut: var(--club-text);
+    --club-speckle: #ff6354;
+  }
+}
+
+html,
+.challenge-dialog-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--club-scroll-thumb) transparent;
+}
+
+@supports selector(::-webkit-scrollbar) {
+  html,
+  .challenge-dialog-scroll {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+
+  html::-webkit-scrollbar,
+  .challenge-dialog-scroll::-webkit-scrollbar {
+    width: var(--club-scroll-width);
+    height: var(--club-scroll-width);
+  }
+
+  html::-webkit-scrollbar-thumb,
+  .challenge-dialog-scroll::-webkit-scrollbar-thumb {
+    border-radius: var(--club-button-radius);
+    background: var(--club-scroll-thumb);
+  }
+}
+
+.club-app {
+  isolation: isolate;
+  position: relative;
+  min-height: 100dvh;
+  color: var(--club-text);
+  background: var(--club-surface);
+  font-family: var(--club-ui);
+  line-height: var(--club-body-leading);
+}
+
+.club-app::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: radial-gradient(circle, var(--club-speckle) 20%, transparent 24%) 0 0 /
+    var(--comic-dot) var(--comic-dot);
+  mask-image:
+    radial-gradient(ellipse 48vmin 42vmin at top left, black, transparent),
+    radial-gradient(ellipse 48vmin 42vmin at bottom right, black, transparent);
+  opacity: var(--club-dot-fade);
+  pointer-events: none;
+  content: "";
+}
+
+.club-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--club-gutter);
+  min-height: var(--club-header-height);
+  padding-inline: var(--club-gutter);
+  border-bottom: var(--club-keyline) solid var(--club-text);
+  background: var(--club-panel);
+}
+
+.club-brand {
+  display: grid;
+  align-items: center;
+  min-height: var(--club-space-xl);
+  flex: none;
+}
+
+.club-wordmark {
+  transform: rotate(-4deg);
+  color: var(--club-type-face);
+  font: var(--club-gap) / 1 var(--comic-dialogue);
+  letter-spacing: var(--comic-tracking);
+  -webkit-text-stroke: 0.075em var(--comic-ink);
+  paint-order: stroke fill;
+  filter: drop-shadow(0.025em 0.044em 0 var(--comic-ink))
+    drop-shadow(0 0 var(--club-keyline) var(--club-die-cut));
+}
+
+.club-user {
+  display: flex;
+  align-items: center;
+  gap: var(--comic-dot);
+  min-width: 0;
+  font-size: var(--club-small-size);
+  font-weight: var(--club-sub-weight);
+}
+
+.club-user span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.club-content {
+  width: min(100%, var(--club-content-width));
+  margin-inline: auto;
+  padding: var(--club-gap) max(var(--club-gutter), env(safe-area-inset-right))
+    max(var(--club-space-md), env(safe-area-inset-bottom))
+    max(var(--club-gutter), env(safe-area-inset-left));
+}
+
+.challenges-heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--club-gutter);
+}
+
+.challenges-heading h1,
+.empty-challenges h1 {
+  color: var(--club-type-face);
+  font: var(--comic-setup) / var(--club-heading-leading) var(--comic-dialogue);
+  letter-spacing: var(--comic-tracking);
+}
+
+.empty-challenges-copy {
+  margin-top: var(--comic-dot);
+  color: var(--club-muted);
+}
+
+.club-eyebrow,
+.empty-challenges-kicker {
+  color: var(--club-type-face);
+  font-size: var(--club-small-size);
+  font-weight: var(--club-ui-weight);
+  letter-spacing: var(--comic-tracking);
+}
+
+.club-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: var(--club-cta-height);
+  padding: var(--comic-cuff) var(--club-space-md);
+  border: var(--club-keyline) solid var(--club-text);
+  border-radius: var(--club-button-radius);
+  background: var(--comic-accent);
+  box-shadow: var(--club-print-offset) var(--club-print-offset) 0 var(--club-button-shadow);
+  color: var(--comic-ink);
+  font: var(--club-ui-weight) var(--club-ui-size) / var(--club-body-leading) var(--club-ui);
+  text-align: center;
+  cursor: pointer;
+}
+
+.club-button[data-tone="secondary"] {
+  background: var(--club-field);
+  box-shadow: none;
+  color: var(--club-text);
+}
+
+.club-button:disabled,
+.dialog-close:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.club-button:focus-visible,
+.club-brand:focus-visible,
+.challenge-card-link:focus-visible,
+.back-button:focus-visible,
+.dialog-close:focus-visible,
+.club-field :is(input, textarea, select):focus-visible,
+.club-field .club-select-trigger:focus-visible,
+.club-field .club-date-trigger:focus-visible {
+  outline: var(--club-keyline) solid var(--comic-sea);
+  outline-offset: calc(-1 * var(--club-keyline));
+}
+
+.club-checkbox input:focus-visible {
+  outline: var(--club-keyline) solid var(--comic-sea);
+  outline-offset: 0;
+}
+
+@media (hover: hover) {
+  .club-button[data-tone="primary"]:hover:not(:disabled),
+  .challenge-card:has(.challenge-card-link:hover) {
+    box-shadow: var(--comic-rule) var(--comic-rule) 0 var(--club-button-shadow);
+  }
+}
+
+.challenge-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--club-gutter);
+  margin-top: var(--club-gutter);
+}
+
+.challenge-card,
+.challenge-details {
+  min-width: 0;
+  border: var(--club-keyline) solid var(--club-text);
+  border-radius: var(--club-card-radius);
+  background: var(--club-panel);
+  box-shadow: var(--club-print-offset) var(--club-print-offset) 0 var(--club-button-shadow);
+  overflow-wrap: anywhere;
+}
+
+.challenge-card-link,
+.challenge-card-skeleton {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(var(--club-space-2xl) * 3 + var(--club-gutter));
+  height: 100%;
+  padding: var(--club-gutter);
+  border-radius: inherit;
+}
+
+.challenge-card-top,
+.challenge-details-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--club-space-md);
+  margin-bottom: var(--club-space-md);
+}
+
+.back-button svg,
+.dialog-close svg {
+  width: var(--club-gutter);
+  height: var(--club-gutter);
+}
+
+.club-label-text,
+.challenge-details-duration {
+  font-size: var(--club-small-size);
+  font-weight: var(--club-ui-weight);
+}
+
+.challenge-card h2,
+.challenge-details h1,
+.challenge-form h1 {
+  font-size: var(--club-card-title-size);
+  font-weight: var(--club-ui-weight);
+  line-height: var(--club-heading-leading);
+  letter-spacing: var(--club-tight);
+}
+
+.challenge-card-description {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.challenge-card-description,
+.challenge-description {
+  margin-top: var(--comic-dot);
+  color: var(--club-muted);
+}
+
+.challenge-card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--comic-dot);
+  min-height: calc(var(--club-gap) + var(--club-space-md));
+  margin-top: auto;
+  padding-top: var(--club-space-md);
+  color: var(--club-muted);
+  font-size: var(--club-small-size);
+}
+
+.participant-stack {
+  display: flex;
+  align-items: center;
+  flex: none;
+  isolation: isolate;
+}
+
+.participant-avatar {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--club-gap);
+  height: var(--club-gap);
+  overflow: hidden;
+  border: var(--club-keyline) solid var(--club-panel);
+  border-radius: 50%;
+  background: var(--comic-land);
+  color: var(--comic-ink);
+  font-weight: var(--club-ui-weight);
+  line-height: 1;
+}
+
+.participant-avatar:first-of-type {
+  z-index: 2;
+  background: var(--comic-sea);
+}
+
+.participant-avatar:nth-of-type(2) {
+  z-index: 1;
+  background: var(--comic-accent);
+}
+
+.participant-avatar + .participant-avatar {
+  margin-inline-start: calc(-1 * var(--comic-dot));
+}
+
+.participant-avatar[data-tone="profile"] {
+  border-color: var(--club-text);
+}
+
+.participant-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.challenge-card-skeleton {
+  gap: var(--club-space-md);
+}
+
+.challenge-card-skeleton span {
+  width: 65%;
+  height: var(--club-space-md);
+  border-radius: var(--club-button-radius);
+  background: var(--club-text);
+  opacity: var(--club-dot-fade);
+}
+
+.challenge-card-skeleton span:first-child {
+  width: 25%;
+}
+
+.challenge-card-skeleton span:last-child {
+  margin-top: auto;
+}
+
+.empty-challenges-content {
+  display: grid;
+  place-items: center;
+  min-height: calc(100dvh - var(--club-header-height));
+}
+
+.empty-challenges {
+  display: grid;
+  justify-items: center;
+  width: min(100%, var(--club-detail-width));
+  padding: var(--club-gutter);
+  border: var(--club-keyline) dashed var(--club-text);
+  border-radius: var(--club-card-radius);
+  background: var(--club-panel);
+  text-align: center;
+}
+
+.empty-challenges-art {
+  width: calc(var(--club-gap) * 4);
+  margin-bottom: var(--comic-cuff);
+  filter: drop-shadow(0 0 var(--club-keyline) var(--club-die-cut));
+}
+
+.empty-challenges-copy {
+  max-width: var(--club-art-width);
+}
+
+.empty-challenges-action {
+  width: fit-content;
+  max-width: 100%;
+  margin-top: var(--comic-dot);
+}
+
+.challenge-details-content {
+  max-width: var(--club-detail-width);
+}
+
+.challenge-details-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--comic-cuff);
+  margin-bottom: var(--club-gutter);
+}
+
+.back-button,
+.dialog-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--club-space-xl);
+  height: var(--club-space-xl);
+  cursor: pointer;
+}
+
+.challenge-details {
+  padding: var(--club-gutter);
+}
+
+.challenge-details h1,
+.challenge-form h1 {
+  font-size: var(--club-heading-size);
+}
+
+.challenge-description {
+  font-size: var(--club-ui-size);
+  white-space: pre-wrap;
+}
+
+.challenge-details-duration {
+  color: var(--club-muted);
+  letter-spacing: var(--comic-tracking);
+}
+
+.challenge-schedule {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, calc(var(--club-space-2xl) + var(--comic-dot))), 1fr)
+  );
+  gap: var(--club-space-md);
+  margin-top: var(--club-gutter);
+  padding: var(--club-space-md);
+  border: var(--club-keyline) solid var(--club-text);
+  border-radius: var(--club-button-radius);
+  background: var(--club-field);
+}
+
+.challenge-schedule dt,
+.challenge-attachment p,
+.join-action p span,
+.joined-message p span {
+  color: var(--club-muted);
+  font-size: var(--club-small-size);
+}
+
+.challenge-schedule dd {
+  font-weight: var(--club-ui-weight);
+}
+
+.challenge-attachment {
+  display: grid;
+  gap: var(--comic-dot);
+  margin-top: var(--club-gutter);
+  font-size: var(--club-small-size);
+}
+
+.join-action,
+.joined-message {
+  display: grid;
+  gap: var(--club-space-md);
+  margin-top: var(--club-gutter);
+  padding-top: var(--club-gutter);
+  border-top: var(--club-keyline) solid var(--club-text);
+}
+
+.joined-message {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+}
+
+.joined-message > strong {
+  color: var(--club-success);
+  font-size: var(--club-small-size);
+}
+
+.joined-message p,
+.join-action p {
+  display: grid;
+}
+
+.challenge-dialog {
+  position: fixed;
+  inset: auto 0 max(var(--club-space-md), env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  width: min(calc(100% - var(--club-gap)), var(--club-dialog-width));
+  max-width: none;
+  max-height: calc(100dvh - var(--club-gap) - env(safe-area-inset-bottom));
+  margin-inline: auto;
+  padding: 0;
+  border: var(--club-keyline) solid var(--club-text);
+  border-radius: var(--club-card-radius);
+  background: var(--club-panel);
+  box-shadow: var(--comic-rule) var(--comic-rule) 0 var(--club-button-shadow);
+  color: var(--club-text);
+  overflow: hidden;
+}
+
+.challenge-dialog:not([open]) {
+  display: none;
+}
+
+.challenge-dialog-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  border-radius: inherit;
+  overscroll-behavior: contain;
+}
+
+.challenge-dialog::backdrop {
+  background: var(--club-overlay);
+}
+
+body:has(.challenge-dialog[open]) {
+  overflow: hidden;
+}
+
+.challenge-form {
+  padding: var(--club-gutter);
+}
+
+.challenge-form-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--club-space-md);
+  margin-bottom: var(--club-gutter);
+}
+
+.dialog-close {
+  border: var(--club-keyline) solid var(--club-text);
+  border-radius: 50%;
+  background: var(--club-field);
+}
+
+.challenge-form fieldset,
+.club-field {
+  display: grid;
+  min-width: 0;
+  gap: var(--club-space-md);
+}
+
+.club-field {
+  gap: var(--comic-dot);
+  font-size: var(--club-small-size);
+  font-weight: var(--club-ui-weight);
+}
+
+.club-field :is(input, textarea, select) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--club-field-height);
+  padding: var(--comic-cuff) var(--club-space-md);
+  border: var(--club-keyline) solid var(--club-text);
+  border-radius: var(--club-button-radius);
+  background: var(--club-field);
+  color: var(--club-text);
+  font-size: var(--club-body-size);
+  font-weight: 400;
+}
+
+.club-field :is(input, textarea)::placeholder {
+  color: var(--club-muted);
+}
+
+.club-field textarea {
+  min-height: calc(var(--club-field-height) * 2);
+  resize: vertical;
+}
+
+.challenge-form-row,
+.challenge-form-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--comic-cuff);
+}
+
+.challenge-form-actions {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  margin-top: var(--comic-dot);
+}
+
+.club-select-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--club-space-md);
+  width: 100%;
+  height: var(--club-field-height);
+  padding: var(--comic-cuff) var(--club-space-md);
+  border: var(--club-keyline) solid var(--club-text);
+  border-radius: var(--club-button-radius);
+  background: var(--club-field);
+  color: var(--club-text);
+  font-family: var(--club-ui);
+  font-size: var(--club-body-size);
+  font-weight: 400;
+  line-height: var(--club-body-leading);
+  cursor: pointer;
+}
+
+.club-select-trigger svg,
+.club-date-trigger svg {
+  flex: none;
+  width: var(--club-gutter);
+  height: var(--club-gutter);
+  color: var(--club-text);
+}
+
+.club-select-content {
+  padding: var(--comic-dot);
+  border: var(--club-keyline) solid var(--club-text);
+  border-radius: var(--club-button-radius);
+  background: var(--club-panel);
+  color: var(--club-text);
+  box-shadow: var(--club-print-offset) var(--club-print-offset) 0 var(--club-button-shadow);
+}
+
+.club-select-item {
+  min-height: var(--club-space-xl);
+  padding: var(--comic-dot) var(--comic-cuff);
+  border-radius: var(--club-button-radius);
+  color: var(--club-text);
+  font-family: var(--club-ui);
+  font-size: var(--club-body-size);
+  font-weight: var(--club-ui-weight);
+}
+
+.club-select-item[data-highlighted] {
+  background: var(--club-field);
+  color: var(--club-text);
+}
+
+.club-select-item[data-selected] {
+  background: color-mix(in srgb, var(--comic-accent) 14%, var(--club-panel));
+  color: var(--club-text);
+}
+
+.club-date-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--comic-dot);
+  width: 100%;
+  height: var(--club-field-height);
+  padding: var(--comic-cuff) var(--club-space-md);
+  border: var(--club-keyline) solid var(--club-text);
+  border-radius: var(--club-button-radius);
+  background: var(--club-field);
+  color: var(--club-text);
+  font-family: var(--club-ui);
+  font-size: var(--club-body-size);
+  font-weight: 400;
+  line-height: var(--club-body-leading);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.club-date-placeholder {
+  color: var(--club-muted);
+}
+
+.club-calendar-popover {
+  width: auto;
+  max-width: calc(100vw - var(--club-gap));
+  padding: var(--comic-dot);
+  border: var(--club-keyline) solid var(--club-text);
+  border-radius: var(--club-button-radius);
+  background: var(--club-panel);
+  color: var(--club-text);
+  box-shadow: var(--club-print-offset) var(--club-print-offset) 0 var(--club-button-shadow);
+}
+
+.club-calendar {
+  --cell-size: var(--club-gap);
+  --cell-radius: var(--club-button-radius);
+  padding: 0;
+  background: transparent;
+  color: var(--club-text);
+  font-family: var(--club-ui);
+  font-size: var(--club-small-size);
+}
+
+.club-calendar .rdp-caption_label {
+  color: var(--club-text);
+  font-size: var(--club-body-size);
+  font-weight: var(--club-ui-weight);
+}
+
+.club-calendar .rdp-weekday {
+  color: var(--club-muted);
+  font-size: var(--club-small-size);
+  font-weight: var(--club-sub-weight);
+}
+
+.club-calendar .rdp-outside {
+  color: var(--club-muted);
+  opacity: 0.5;
+}
+
+.club-calendar .rdp-today {
+  border-radius: var(--club-button-radius);
+  background: transparent;
+  color: var(--club-text);
+}
+
+.club-calendar button {
+  border-radius: var(--club-button-radius);
+  color: var(--club-text);
+  font-family: var(--club-ui);
+  font-size: var(--club-small-size);
+  font-weight: var(--club-ui-weight);
+}
+
+.club-calendar button:hover:not([data-selected-single="true"]) {
+  background: var(--club-field);
+  color: var(--club-text);
+}
+
+.club-calendar button:focus-visible {
+  outline: var(--club-keyline) solid var(--comic-sea);
+  outline-offset: 0;
+}
+
+.club-calendar .rdp-today button:not([data-selected-single="true"]) {
+  box-shadow: inset 0 0 0 var(--club-keyline) var(--club-text);
+}
+
+.club-calendar button[data-selected-single="true"] {
+  background: var(--comic-accent);
+  color: var(--club-on-accent);
+}
+
+.club-calendar button[data-selected-single="true"]:hover {
+  background: var(--comic-accent);
+  color: var(--club-on-accent);
+}
+
+.club-checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--comic-cuff);
+  min-height: var(--club-space-xl);
+  cursor: pointer;
+}
+
+.club-checkbox input {
+  flex: none;
+  width: var(--club-gap);
+  height: var(--club-gap);
+  accent-color: var(--comic-accent);
+}
+
+.club-checkbox span {
+  display: block;
+}
+
+.club-checkbox span span {
+  color: var(--club-muted);
+  font-size: var(--club-small-size);
+}
+
+.request-error,
+.page-loading {
+  display: grid;
+  justify-items: center;
+  gap: var(--club-space-md);
+  margin-block: var(--club-gutter);
+  padding: var(--club-gutter);
+  text-align: center;
+}
+
+.request-error .club-button {
+  width: fit-content;
+}
+
+.toast-viewport {
+  position: fixed;
+  z-index: 1;
+  inset-inline-end: max(var(--club-space-md), env(safe-area-inset-right));
+  inset-block-end: max(var(--club-space-md), env(safe-area-inset-bottom));
+  display: grid;
+  gap: var(--comic-dot);
+  width: min(calc(100% - var(--club-gap)), var(--club-art-width));
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--comic-cuff);
+  padding: var(--comic-dot) var(--comic-cuff) var(--comic-dot) var(--club-space-md);
+  border: var(--club-keyline) solid var(--club-text);
+  border-radius: var(--club-button-radius);
+  background: var(--club-panel);
+  box-shadow: var(--club-print-offset) var(--club-print-offset) 0 var(--club-button-shadow);
+  color: var(--club-text);
+  pointer-events: auto;
+  overflow-wrap: anywhere;
+}
+
+.toast button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--club-space-xl);
+  height: var(--club-space-xl);
+  cursor: pointer;
+}
+
+@media (width < 480px) {
+  .challenge-schedule {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--club-print-offset);
+  }
+
+  .challenge-schedule > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: var(--club-space-md);
+  }
+
+  .joined-message {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (width < 380px) {
+  .challenge-form {
+    padding: var(--club-space-md);
+  }
+
+  .challenge-form-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .empty-challenges h1 {
+    font-size: var(--club-breath);
+  }
+}
+
+@media (width >= 720px) {
+  .club-content {
+    padding-block: var(--club-space-2xl) var(--club-breath);
+  }
+
+  .challenges-heading {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .challenges-heading .club-button {
+    width: var(--club-cta-width);
+  }
+
+  .challenge-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--club-gap);
+  }
+
+  .challenge-details {
+    padding: var(--club-gap);
+  }
+
+  .join-action {
+    grid-template-columns: minmax(0, 1fr) var(--club-cta-width);
+    align-items: center;
+  }
+
+  .challenge-dialog {
+    inset-block: 0;
+    height: fit-content;
+    margin-block: auto;
+  }
+}

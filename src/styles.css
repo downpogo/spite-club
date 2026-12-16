@@ -3,6 +3,7 @@
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/dm-sans/standard.css";
 @import "./components/sign-in.css";
+@import "./components/challenges/challenges.css";
 
 @font-face {
   font-family: "Bangers";

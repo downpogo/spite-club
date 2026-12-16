@@ -1,11 +1,12 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { createRootRoute, HeadContent, Scripts } from "@tanstack/react-router";
+import type { QueryClient } from "@tanstack/react-query";
+import { createRootRouteWithContext, HeadContent, Scripts } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestUrl } from "@tanstack/react-start/server";
 import bangersFont from "@fontsource/bangers/files/bangers-latin-400-normal.woff2?url";
 import favicon from "@/assets/favicon.svg?url";
 import socialImage from "@/assets/og-image.png?url";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { ToastProvider } from "@/components/ui/toast";
 import styles from "../styles.css?url";
 
 const siteName = "Spite Club";
@@ -15,7 +16,7 @@ const getSiteOrigin = createServerFn({ method: "GET" }).handler(
   () => getRequestUrl({ xForwardedHost: true }).origin,
 );
 
-export const Route = createRootRoute({
+export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   loader: () => getSiteOrigin(),
   head: ({ loaderData }) => ({
     meta: [
@@ -56,15 +57,13 @@ export const Route = createRootRoute({
 });
 
 function RootDocument({ children }: { children: ReactNode }) {
-  const [queryClient] = useState(() => new QueryClient());
-
   return (
     <html lang="en">
       <head>
         <HeadContent />
       </head>
       <body>
-        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+        <ToastProvider>{children}</ToastProvider>
         <Scripts />
       </body>
     </html>

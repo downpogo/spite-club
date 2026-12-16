@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import { SignIn } from "@/components/sign-in";
@@ -10,7 +10,11 @@ const isSignedIn = createServerFn({ method: "GET" }).handler(async () => {
 });
 
 export const Route = createFileRoute("/")({
-  loader: () => isSignedIn(),
+  loader: async () => {
+    if (await isSignedIn()) {
+      throw redirect({ to: "/challenges", replace: true });
+    }
+  },
   headers: () => ({ "Cache-Control": "private, no-store" }),
   validateSearch: (search) => ({
     error: typeof search.error === "string" ? search.error : undefined,
@@ -19,8 +23,7 @@ export const Route = createFileRoute("/")({
 });
 
 function Home() {
-  const signedIn = Route.useLoaderData();
   const { error } = Route.useSearch();
 
-  return signedIn ? null : <SignIn failed={Boolean(error)} />;
+  return <SignIn failed={Boolean(error)} />;
 }

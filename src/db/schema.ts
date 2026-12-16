@@ -14,9 +14,57 @@ export const user = sqliteTable("user", {
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
   emailVerified: integer("email_verified", { mode: "boolean" }).notNull().default(false),
+  role: text("role", { enum: ["user", "admin"] })
+    .notNull()
+    .default("user"),
   image: text("image"),
   ...timestamps,
 });
+
+export const challenge = sqliteTable(
+  "challenge",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    description: text("description"),
+    startDate: text("start_date").notNull(),
+    durationDays: integer("duration_days").notNull(),
+    frequency: text("frequency", { enum: ["daily"] })
+      .notNull()
+      .default("daily"),
+    attachmentRequired: integer("attachment_required", { mode: "boolean" })
+      .notNull()
+      .default(false),
+    createdBy: text("created_by")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    ...timestamps,
+  },
+  (table) => [
+    index("challenge_created_by_idx").on(table.createdBy),
+    index("challenge_start_date_idx").on(table.startDate),
+  ],
+);
+
+export const participant = sqliteTable(
+  "participant",
+  {
+    id: text("id").primaryKey(),
+    challengeId: text("challenge_id")
+      .notNull()
+      .references(() => challenge.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    joinedAt: integer("joined_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [
+    uniqueIndex("participant_challenge_user_idx").on(table.challengeId, table.userId),
+    index("participant_user_id_idx").on(table.userId),
+  ],
+);
 
 export const session = sqliteTable(
   "session",

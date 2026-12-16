@@ -2,6 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import sprinter from "@/assets/club-sprinter.svg";
 import google from "@/assets/google.svg";
 import { Button } from "@/components/ui/button";
+import { useFailureToast } from "@/components/ui/toast";
 import { authClient } from "@/lib/auth-client";
 
 export function SignIn({ failed }: { failed: boolean }) {
@@ -15,14 +16,15 @@ export function SignIn({ failed }: { failed: boolean }) {
         fetchOptions: { throw: true },
       }),
   });
+  useFailureToast(
+    signIn.error ?? (signIn.isIdle && failed),
+    "Google sign-in didn’t finish. Please try again.",
+  );
 
   return (
     <main className="sign-in">
       <div className="sign-in-content">
         <ClubTitle />
-        <p className="mt-[5.4%] text-[clamp(16px,2.3vw,20px)] font-semibold">
-          Good habits. Petty reasons.
-        </p>
         <Button
           type="button"
           className="google-sign-in"
@@ -32,11 +34,6 @@ export function SignIn({ failed }: { failed: boolean }) {
           <img src={google} alt="" width={22} height={22} />
           {signIn.isPending ? "Redirecting…" : "Sign in with Google"}
         </Button>
-        {(signIn.isError || (signIn.isIdle && failed)) && (
-          <p role="alert" className="mt-4 text-sm font-medium">
-            Google sign-in didn’t finish. Please try again.
-          </p>
-        )}
       </div>
     </main>
   );
