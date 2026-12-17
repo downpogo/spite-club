@@ -4,6 +4,7 @@ import { CalendarIcon, X } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Calendar } from "@/components/ui/calendar";
 import { ClubButton } from "@/components/ui/club-button";
+import { leave } from "@/components/ui/motion";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Select,
@@ -28,7 +29,13 @@ const initialForm = {
 
 const frequencyItems: { value: "daily"; label: string }[] = [{ value: "daily", label: "Daily" }];
 
-export function CreateChallengeDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function CreateChallengeDialog({
+  open,
+  onClose,
+}: {
+  open: boolean;
+  onClose: (createdId?: string) => void;
+}) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const toastRef = useRef<HTMLDivElement>(null);
   const [form, setForm] = useState(initialForm);
@@ -38,16 +45,14 @@ export function CreateChallengeDialog({ open, onClose }: { open: boolean; onClos
   const mutation = useMutation({
     networkMode: "always",
     mutationFn: (data: CreateChallengeInput) => createChallenge({ data }),
-    onSuccess: (created) => {
+    onSuccess: async (created) => {
+      if (dialogRef.current) await leave(dialogRef.current, () => reset(created.id));
       queryClient.setQueryData(
         challengeListQuery.queryKey,
         (current) =>
           current && [created, ...current.filter((challenge) => challenge.id !== created.id)],
       );
       void queryClient.invalidateQueries({ queryKey: challengeListQuery.queryKey });
-      setForm(initialForm);
-      setCalendarOpen(false);
-      onClose();
     },
     onError: () => {
       notify("We could not create the Challenge. Please try again.");
@@ -64,12 +69,14 @@ export function CreateChallengeDialog({ open, onClose }: { open: boolean; onClos
     }
   }, [open]);
 
+  function reset(createdId?: string) {
+    setForm(initialForm);
+    setCalendarOpen(false);
+    onClose(createdId);
+  }
+
   function close() {
-    if (!mutation.isPending) {
-      setForm(initialForm);
-      setCalendarOpen(false);
-      onClose();
-    }
+    if (!mutation.isPending && dialogRef.current) void leave(dialogRef.current, () => reset());
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {

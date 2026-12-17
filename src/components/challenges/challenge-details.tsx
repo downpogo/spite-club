@@ -1,6 +1,7 @@
 import { Tabs } from "@base-ui/react/tabs";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
+import { useState } from "react";
 import { Leaderboard } from "@/components/challenges/leaderboard";
 import { ClubButton } from "@/components/ui/club-button";
 import { formatChallengeDate, formatChallengeEndDate } from "@/lib/challenge-format";
@@ -13,11 +14,18 @@ function CheckInAction({
   challenge: ChallengeSummary;
   onCheckIn: () => void;
 }) {
+  const [initialStatus] = useState(challenge.checkInStatus);
   switch (challenge.checkInStatus) {
     case "available":
       return <ClubButton onClick={onCheckIn}>Check in</ClubButton>;
     case "checked_in":
-      return <span className="checkin-done">Checked in today</span>;
+      return (
+        <span
+          className={initialStatus === "available" ? "checkin-done motion-reveal" : "checkin-done"}
+        >
+          Checked in today
+        </span>
+      );
     case "before_start":
       return (
         <span className="checkin-state">
@@ -42,7 +50,8 @@ export function ChallengeDetails({
   onJoin: () => void;
   onCheckIn: () => void;
 }) {
-  const tabs = challenge.isJoined ? ["Leaderboard", "Info"] : ["Info", "Leaderboard"];
+  const [initiallyJoined] = useState(challenge.isJoined);
+  const tabs = initiallyJoined ? ["Leaderboard", "Info"] : ["Info", "Leaderboard"];
   const action = <CheckInAction challenge={challenge} onCheckIn={onCheckIn} />;
 
   return (
@@ -105,7 +114,7 @@ export function ChallengeDetails({
               </p>
             </div>
             {challenge.isJoined ? (
-              <div className="joined-message">
+              <div className={initiallyJoined ? "joined-message" : "joined-message motion-reveal"}>
                 <strong>You’re in</strong>
                 <p>
                   <strong>You joined this Challenge.</strong>
@@ -119,7 +128,9 @@ export function ChallengeDetails({
                   <span>Join this Challenge to become a Participant.</span>
                 </p>
                 <ClubButton onClick={onJoin} disabled={isJoining}>
-                  {isJoining ? "Joining…" : "Join challenge"}
+                  <span key={String(isJoining)} className="motion-fade">
+                    {isJoining ? "Joining…" : "Join challenge"}
+                  </span>
                 </ClubButton>
               </div>
             )}

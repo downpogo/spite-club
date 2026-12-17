@@ -26,6 +26,7 @@ export const Route = createFileRoute("/challenges/")({
 
 function ChallengesPage() {
   const [createOpen, setCreateOpen] = useState(false);
+  const [createdId, setCreatedId] = useState<string>();
   const [checkInChallenge, setCheckInChallenge] = useState<ChallengeCardData | null>(null);
   const [confettiKey, setConfettiKey] = useState(0);
   const viewer = useQuery(viewerQuery);
@@ -78,6 +79,7 @@ function ChallengesPage() {
                 <ChallengeCard
                   key={challenge.id}
                   challenge={challenge}
+                  isNew={createdId === challenge.id}
                   onCheckIn={() => setCheckInChallenge(challenge)}
                 />
               ))}
@@ -85,7 +87,15 @@ function ChallengesPage() {
           )}
         </section>
       )}
-      {isAdmin && <CreateChallengeDialog open={createOpen} onClose={() => setCreateOpen(false)} />}
+      {isAdmin && (
+        <CreateChallengeDialog
+          open={createOpen}
+          onClose={(id) => {
+            setCreatedId(id);
+            setCreateOpen(false);
+          }}
+        />
+      )}
       {checkInChallenge && (
         <CheckInDialog
           challenge={checkInChallenge}

@@ -96,7 +96,7 @@ function ChallengeDetailsPage() {
         <CheckInHistory key={participant} challenge={challenge.data} participantId={participant} />
       ) : (
         <ChallengeDetails
-          key={`${challengeId}:${challenge.data.isJoined}`}
+          key={challengeId}
           challenge={challenge.data}
           isJoining={join.isPending}
           onJoin={() => join.mutate()}

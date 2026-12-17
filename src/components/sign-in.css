@@ -75,21 +75,14 @@
   font-size: 17px;
   font-weight: 700;
   line-height: 1.4;
-  transition:
-    transform 120ms,
-    box-shadow 120ms;
+  transition: none;
+  translate: none;
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .google-sign-in:hover {
-    transform: translate(-1px, -1px);
     box-shadow: 5px 5px 0 var(--button-shadow);
   }
-}
-
-.google-sign-in:active {
-  transform: translate(3px, 3px);
-  box-shadow: 1px 1px 0 var(--button-shadow);
 }
 
 .google-sign-in:focus-visible {
@@ -128,11 +121,5 @@
 
   .google-sign-in {
     margin-top: 24px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .google-sign-in {
-    transition: none;
   }
 }

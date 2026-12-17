@@ -4,6 +4,7 @@ import { ArrowLeft, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { ParticipantAvatar } from "@/components/challenges/participant-avatar";
 import { RequestError } from "@/components/challenges/request-error";
+import { leave } from "@/components/ui/motion";
 import { formatChallengeDate } from "@/lib/challenge-format";
 import { historyQuery, standingsQuery } from "@/lib/challenge-queries";
 import type { ChallengeSummary } from "@/lib/challenge-validation";
@@ -31,6 +32,7 @@ export function CheckInHistory({
           className="back-button"
           aria-label="Back to leaderboard"
           replace
+          viewTransition
         >
           <ArrowLeft aria-hidden="true" />
         </Link>
@@ -105,13 +107,18 @@ export function CheckInHistory({
             className="attachment-viewer"
             aria-label="Check-in image"
             closedby="any"
-            onClose={() => setImage(null)}
+            onCancel={(event) => {
+              event.preventDefault();
+              void leave(event.currentTarget, () => setImage(null));
+            }}
           >
             <button
               type="button"
               className="dialog-close"
               aria-label="Close image"
-              onClick={() => dialog.current?.close()}
+              onClick={() => {
+                if (dialog.current) void leave(dialog.current, () => setImage(null));
+              }}
             >
               <X aria-hidden="true" />
             </button>

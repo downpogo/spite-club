@@ -320,16 +320,12 @@ export const createCheckIn = createServerFn({ method: "POST" })
     }
 
     const [existing] = await db
-      .select({ id: checkIn.id })
+      .select({ challengeDate: checkIn.challengeDate })
       .from(checkIn)
-      .where(
-        and(
-          eq(checkIn.participantId, membership.participantId),
-          eq(checkIn.challengeDate, challengeDate),
-        ),
-      )
+      .where(eq(checkIn.participantId, membership.participantId))
+      .orderBy(desc(checkIn.challengeDate))
       .limit(1);
-    if (existing) {
+    if (existing?.challengeDate === challengeDate) {
       throw new Error("You already checked in today.");
     }
     if (membership.challenge.attachmentRequired && !data.attachment) {
@@ -391,5 +387,9 @@ export const createCheckIn = createServerFn({ method: "POST" })
       throw new Error("We could not save your Check-in. Please try again.");
     }
 
-    return checkInResponseSchema.parse({ ...created, challengeId: data.challengeId });
+    return checkInResponseSchema.parse({
+      ...created,
+      challengeId: data.challengeId,
+      isFirstCheckIn: !existing,
+    });
   });

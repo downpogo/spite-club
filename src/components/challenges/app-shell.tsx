@@ -2,7 +2,7 @@ import { Menu } from "@base-ui/react/menu";
 import { useMutation } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, LogOut } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { ParticipantAvatar } from "@/components/challenges/participant-avatar";
 import { useFailureToast } from "@/components/ui/toast";
 import { authClient } from "@/lib/auth-client";
@@ -30,18 +30,23 @@ export function AppShell({
 }
 
 function AccountMenu({ name, image }: { name: string; image?: string | null }) {
+  const [open, setOpen] = useState(false);
   const logout = useMutation({
     networkMode: "always",
     mutationFn: () => authClient.signOut({ fetchOptions: { throw: true } }),
     onSuccess: () => window.location.replace("/"),
+    onError: () => setOpen(true),
   });
+  const loggingOut = logout.isPending || logout.isSuccess;
   useFailureToast(logout.error, "Couldn’t log out. Please try again.");
 
   return (
-    <Menu.Root>
-      <Menu.Trigger className="club-user" disabled={logout.isPending}>
+    <Menu.Root open={open} onOpenChange={setOpen}>
+      <Menu.Trigger className="club-user" disabled={loggingOut}>
         <ParticipantAvatar name={name} image={image} tone="profile" />
-        <span className="club-user-name">{name}</span>
+        <span className="club-user-name" aria-live="polite">
+          {loggingOut ? "Logging out…" : name}
+        </span>
         <ChevronDown aria-hidden="true" />
       </Menu.Trigger>
       <Menu.Portal>

@@ -1,4 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
+import { useEffect } from "react";
 import sprinter from "@/assets/club-sprinter.svg";
 import google from "@/assets/google.svg";
 import { Button } from "@/components/ui/button";
@@ -21,18 +22,35 @@ export function SignIn({ failed }: { failed: boolean }) {
     "Google sign-in didn’t finish. Please try again.",
   );
 
+  // Back from Google can restore this page with the redirect still pending.
+  const { reset } = signIn;
+  useEffect(() => {
+    function restore(event: PageTransitionEvent) {
+      if (event.persisted) reset();
+    }
+    window.addEventListener("pageshow", restore);
+    return () => window.removeEventListener("pageshow", restore);
+  }, [reset]);
+
+  const redirecting = signIn.isPending || signIn.isSuccess;
   return (
     <main className="sign-in">
-      <div className="sign-in-content">
+      <div
+        className="sign-in-content"
+        data-welcome={!failed || undefined}
+        data-redirecting={redirecting || undefined}
+      >
         <ClubTitle />
         <Button
           type="button"
           className="google-sign-in"
-          disabled={signIn.isPending}
+          disabled={redirecting}
           onClick={() => signIn.mutate()}
         >
           <img src={google} alt="" width={22} height={22} />
-          {signIn.isPending ? "Redirecting…" : "Sign in with Google"}
+          <span key={String(redirecting)} className="motion-fade">
+            {redirecting ? "Redirecting…" : "Sign in with Google"}
+          </span>
         </Button>
       </div>
     </main>

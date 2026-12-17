@@ -1,0 +1,181 @@
+:root {
+  --motion-press: 120ms;
+  --motion-fast: 150ms;
+  --motion-menu: 180ms;
+  --motion-sprint: 10%;
+  --motion-standard: 200ms;
+  --motion-dialog: 250ms;
+  --motion-stagger: 50ms;
+  --motion-compress: 0.97;
+  --motion-enter: 0.95;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  body[data-pointer] .challenge-tabs::before {
+    transition: transform var(--motion-dialog) var(--ease-in-out);
+  }
+}
+
+.sign-in-content[data-welcome] header > * {
+  transition:
+    opacity var(--motion-standard) var(--ease-out),
+    scale var(--motion-standard) var(--ease-out);
+  @starting-style {
+    opacity: 0;
+    scale: var(--motion-enter);
+  }
+}
+
+.sign-in-content[data-welcome] .club-title {
+  transition-delay: var(--motion-stagger);
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0s;
+}
+
+:root:has(body[data-pointer])::view-transition-old(root),
+:root:has(body[data-pointer])::view-transition-new(root) {
+  animation-duration: var(--motion-fast);
+  animation-timing-function: var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-stagger: 0ms;
+  }
+  .sign-in-content[data-welcome] header > * {
+    transition-property: opacity;
+  }
+}
+
+body[data-pointer] {
+  .sprinter {
+    transition: opacity var(--motion-dialog) var(--ease-out);
+    @media (prefers-reduced-motion: no-preference) {
+      transition-property: opacity, transform;
+    }
+  }
+
+  .sprinter ~ svg {
+    transition: opacity var(--motion-fast) var(--ease-out);
+  }
+
+  [data-redirecting] {
+    .sprinter {
+      opacity: 0;
+      @media (prefers-reduced-motion: no-preference) {
+        transform: translateX(var(--motion-sprint));
+      }
+    }
+    .sprinter ~ svg {
+      opacity: 0;
+      &:nth-of-type(2) {
+        transition-delay: var(--motion-stagger);
+      }
+      &:nth-of-type(n + 3) {
+        transition-delay: calc(2 * var(--motion-stagger));
+      }
+    }
+  }
+
+  .account-menu {
+    transform-origin: var(--transform-origin);
+    transition: opacity var(--motion-menu) var(--ease-out);
+    @media (prefers-reduced-motion: no-preference) {
+      transition-property: opacity, scale;
+    }
+    &[data-starting-style],
+    &[data-ending-style] {
+      opacity: 0;
+      @media (prefers-reduced-motion: no-preference) {
+        scale: var(--motion-enter);
+      }
+    }
+    &[data-ending-style] {
+      transition-duration: var(--motion-fast);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .club-user > svg {
+      transition: transform var(--motion-menu) var(--ease-in-out);
+    }
+  }
+
+  :is(
+    .club-button,
+    .club-user,
+    .google-sign-in,
+    button.checkin-icon,
+    .dialog-close,
+    .history-thumbnail,
+    a.standing
+  ) {
+    @media (prefers-reduced-motion: no-preference) {
+      transition: transform var(--motion-press) var(--ease-out);
+      &:active:not(:disabled) {
+        transform: scale(var(--motion-compress));
+      }
+    }
+  }
+
+  :is(.challenge-dialog, .attachment-viewer)[open] {
+    transition:
+      opacity var(--motion-dialog) var(--ease-out),
+      transform var(--motion-dialog) var(--ease-out);
+    &::backdrop {
+      transition: opacity var(--motion-dialog) var(--ease-out);
+    }
+    &[data-leaving] {
+      opacity: 0;
+      transform: scale(var(--motion-enter));
+    }
+    &[data-leaving]::backdrop {
+      opacity: 0;
+    }
+    @starting-style {
+      opacity: 0;
+      transform: scale(var(--motion-enter));
+      &::backdrop {
+        opacity: 0;
+      }
+    }
+  }
+
+  :is(.attach-preview, .motion-fade) {
+    transition: opacity var(--motion-fast) var(--ease-out);
+    &[data-leaving] {
+      opacity: 0;
+    }
+    @starting-style {
+      opacity: 0;
+    }
+  }
+
+  :is(.motion-reveal, .motion-reveal .joined-action) {
+    transition:
+      opacity var(--motion-standard) var(--ease-out),
+      transform var(--motion-standard) var(--ease-out);
+    @starting-style {
+      opacity: 0;
+      transform: scale(var(--motion-enter));
+    }
+  }
+  .motion-reveal .joined-action {
+    transition-delay: var(--motion-stagger);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :is(.challenge-dialog, .attachment-viewer)[open],
+    :is(.motion-reveal, .motion-reveal .joined-action) {
+      transition-property: opacity;
+      &[data-leaving] {
+        transform: none;
+      }
+    }
+  }
+}

@@ -4,6 +4,7 @@
 @import "@fontsource-variable/dm-sans/standard.css";
 @import "./components/sign-in.css";
 @import "./components/challenges/challenges.css";
+@import "./components/motion.css";
 
 @font-face {
   font-family: "Bangers";

@@ -6,15 +6,17 @@ import type { ChallengeCardData } from "@/lib/challenge-validation";
 
 export function ChallengeCard({
   challenge,
+  isNew,
   onCheckIn,
 }: {
   challenge: ChallengeCardData;
+  isNew: boolean;
   onCheckIn: () => void;
 }) {
   const footerId = useId();
 
   return (
-    <article className="challenge-card">
+    <article className={isNew ? "challenge-card motion-reveal" : "challenge-card"}>
       <Link
         to="/challenges/$challengeId"
         params={{ challengeId: challenge.id }}

@@ -62,7 +62,14 @@ function RootDocument({ children }: { children: ReactNode }) {
       <head>
         <HeadContent />
       </head>
-      <body>
+      <body
+        onPointerDownCapture={() => {
+          document.body.dataset.pointer = "";
+        }}
+        onKeyDownCapture={() => {
+          delete document.body.dataset.pointer;
+        }}
+      >
         <ToastProvider>{children}</ToastProvider>
         <Scripts />
       </body>

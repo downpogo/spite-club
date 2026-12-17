@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ImagePlus, X } from "lucide-react";
 import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from "react";
 import { ClubButton } from "@/components/ui/club-button";
+import { leave } from "@/components/ui/motion";
 import { useToast } from "@/components/ui/toast";
 import {
   checkInImageAccept,
@@ -31,6 +32,7 @@ export function CheckInDialog({ challenge, open, onClose, onCheckedIn }: CheckIn
   const [selection, setSelection] = useState<AttachmentSelection | null>(null);
   const [attachmentError, setAttachmentError] = useState("");
   const [isReading, setIsReading] = useState(false);
+  const [isRemoving, setIsRemoving] = useState(false);
   const queryClient = useQueryClient();
   const toast = useToast();
   const mutation = useMutation({
@@ -39,11 +41,15 @@ export function CheckInDialog({ challenge, open, onClose, onCheckedIn }: CheckIn
       const attachment = selected ? encodeCheckInAttachment(selected) : null;
       return createCheckIn({ data: { challengeId: challenge.id, note, attachment } });
     },
-    onSuccess: (created) => {
+    onSuccess: async (created) => {
+      if (dialogRef.current) await leave(dialogRef.current, dismiss);
       recordCheckIn(queryClient, created);
-      reset();
-      onCheckedIn();
-      onClose();
+      if (
+        created.isFirstCheckIn &&
+        document.body.hasAttribute("data-pointer") &&
+        !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      )
+        onCheckedIn();
     },
     onError: (error) => {
       const message =
@@ -78,18 +84,17 @@ export function CheckInDialog({ challenge, open, onClose, onCheckedIn }: CheckIn
     return () => URL.revokeObjectURL(selection.previewUrl);
   }, [selection]);
 
-  function reset() {
+  function dismiss() {
     readRequest.current += 1;
     setNote("");
     setSelection(null);
     setAttachmentError("");
     setIsReading(false);
+    onClose();
   }
 
   function close() {
-    if (mutation.isPending) return;
-    reset();
-    onClose();
+    if (!mutation.isPending && dialogRef.current) void leave(dialogRef.current, dismiss);
   }
 
   function notify(message: string) {
@@ -122,7 +127,7 @@ export function CheckInDialog({ challenge, open, onClose, onCheckedIn }: CheckIn
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (mutation.isPending || isReading) return;
+    if (mutation.isPending || isReading || isRemoving) return;
     if (challenge.attachmentRequired && !selection) {
       setAttachmentError("Add an attachment to check in.");
       return;
@@ -131,7 +136,7 @@ export function CheckInDialog({ challenge, open, onClose, onCheckedIn }: CheckIn
     mutation.mutate(selection);
   }
 
-  const isBusy = mutation.isPending || isReading;
+  const isBusy = mutation.isPending || isReading || isRemoving;
 
   return (
     <dialog
@@ -202,9 +207,15 @@ export function CheckInDialog({ challenge, open, onClose, onCheckedIn }: CheckIn
                     className="attach-remove"
                     aria-label="Remove attachment"
                     title="Remove attachment"
-                    onClick={() => {
-                      setSelection(null);
-                      setAttachmentError("");
+                    onClick={(event) => {
+                      const preview = event.currentTarget.closest<HTMLElement>(".attach-preview");
+                      if (!preview) return;
+                      setIsRemoving(true);
+                      void leave(preview, () => {
+                        setSelection(null);
+                        setAttachmentError("");
+                        setIsRemoving(false);
+                      });
                     }}
                     disabled={mutation.isPending}
                   >

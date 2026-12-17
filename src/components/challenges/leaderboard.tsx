@@ -1,9 +1,20 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ParticipantAvatar } from "@/components/challenges/participant-avatar";
 import { RequestError } from "@/components/challenges/request-error";
 import { standingsQuery } from "@/lib/challenge-queries";
 import type { ChallengeSummary } from "@/lib/challenge-validation";
+
+function Score({ score }: { score: number }) {
+  const [initial] = useState(score);
+  return (
+    <strong key={score} className={score !== initial ? "motion-fade" : undefined}>
+      {score}
+      <span className="sr-only"> check-ins</span>
+    </strong>
+  );
+}
 
 export function Leaderboard({ challenge }: { challenge: ChallengeSummary }) {
   const scores = useQuery(standingsQuery(challenge.id));
@@ -35,10 +46,7 @@ export function Leaderboard({ challenge }: { challenge: ChallengeSummary }) {
               </span>
               <ParticipantAvatar name={person.name} image={person.image} />
               <span className="standing-name">{person.name}</span>
-              <strong>
-                {person.score}
-                <span className="sr-only"> check-ins</span>
-              </strong>
+              <Score score={person.score} />
             </>
           );
           return challenge.isJoined ? (
@@ -48,6 +56,7 @@ export function Leaderboard({ challenge }: { challenge: ChallengeSummary }) {
               to="/challenges/$challengeId"
               params={{ challengeId: challenge.id }}
               search={{ participant: person.id }}
+              viewTransition
             >
               {row}
             </Link>

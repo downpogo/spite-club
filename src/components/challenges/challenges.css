@@ -301,7 +301,7 @@ html,
   outline-offset: 0;
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .club-button[data-tone="primary"]:hover:not(:disabled),
   .challenge-card:has(.challenge-card-link:hover),
   .checkin-icon[data-state="available"]:hover:not(:disabled) {
@@ -654,6 +654,7 @@ html,
 }
 
 .checkin-done {
+  display: inline-block;
   color: var(--club-success);
   font-size: var(--club-small-size);
   font-weight: var(--club-ui-weight);
@@ -1208,6 +1209,8 @@ body:has(.challenge-dialog[open], .attachment-viewer[open]) {
 }
 
 .challenge-tabs {
+  position: relative;
+  isolation: isolate;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--club-space-xs);
@@ -1225,8 +1228,21 @@ body:has(.challenge-dialog[open], .attachment-viewer[open]) {
   font-weight: var(--club-ui-weight);
 }
 
-.challenge-tabs [aria-selected="true"] {
+.challenge-tabs::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: var(--club-space-xs) auto var(--club-space-xs) var(--club-space-xs);
+  width: calc((100% - 3 * var(--club-space-xs)) / 2);
+  border-radius: var(--comic-dot);
   background: var(--comic-accent);
+}
+
+.challenge-tabs:has(button:last-child[aria-selected="true"])::before {
+  transform: translateX(calc(100% + var(--club-space-xs)));
+}
+
+.challenge-tabs [aria-selected="true"] {
   color: var(--club-on-accent);
 }
 

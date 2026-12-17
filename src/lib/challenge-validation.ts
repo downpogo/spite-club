@@ -111,6 +111,7 @@ export const createCheckInInputSchema = z.object({
 });
 
 export const checkInResponseSchema = z.object({
+  isFirstCheckIn: z.boolean(),
   id: z.string(),
   challengeId: z.string(),
   challengeDate: isoDate,

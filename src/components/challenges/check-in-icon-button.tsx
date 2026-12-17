@@ -1,4 +1,5 @@
 import { Check, Plus } from "lucide-react";
+import { useState } from "react";
 import type { CheckInStatus } from "@/lib/challenge-validation";
 
 export function CheckInIconButton({
@@ -10,9 +11,14 @@ export function CheckInIconButton({
   challengeName: string;
   onCheckIn: () => void;
 }) {
+  const [initialStatus] = useState(status);
   if (status === "checked_in") {
     return (
-      <span className="checkin-icon" data-state="done" title="Checked in today">
+      <span
+        className={initialStatus === "available" ? "checkin-icon motion-reveal" : "checkin-icon"}
+        data-state="done"
+        title="Checked in today"
+      >
         <Check aria-hidden="true" />
         <span className="sr-only">Checked in today</span>
       </span>
