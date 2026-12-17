@@ -1,8 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders, setResponseHeader } from "@tanstack/react-start/server";
 import { env } from "cloudflare:workers";
-import { and, asc, desc, eq, lte, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, lte, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
+import { sameChallengeAsViewer, viewerMembership } from "@/db/challenge-membership";
 import { challenge, checkIn, participant, user } from "@/db/schema";
 import { getAuth } from "@/lib/auth.server";
 import {
@@ -24,7 +25,9 @@ import {
   checkInResponseSchema,
   createChallengeInputSchema,
   createCheckInInputSchema,
+  historyInputSchema,
   joinChallengeResponseSchema,
+  standingsSchema,
   viewerSchema,
   type CheckInStatus,
 } from "@/lib/challenge-validation";
@@ -106,7 +109,7 @@ export const getViewer = createServerFn({ method: "GET" }).handler(async () => {
 export const listChallenges = createServerFn({ method: "GET" }).handler(async () => {
   const viewer = await requireUser();
   const db = getDb();
-  // Join order gives a stable, unranked preview until Check-ins provide rankings.
+  // Card previews stay in join order, independent of the leaderboard.
   const orderedParticipants = db
     .select({
       challengeId: participant.challengeId,
@@ -194,6 +197,49 @@ export const getChallenge = createServerFn({ method: "GET" })
       ...getCheckInFields(row.challenge, row.participantId !== null, row.checkedInAt, now),
       isJoined: row.participantId !== null,
     });
+  });
+
+export const getStandings = createServerFn({ method: "GET" })
+  .validator(challengeIdSchema)
+  .handler(async ({ data: challengeId }) => {
+    await requireUser();
+    const score = count(checkIn.id);
+    const rows = await getDb()
+      .select({
+        id: participant.id,
+        name: user.name,
+        image: user.image,
+        score,
+        rank: sql<number>`rank() over (order by ${score} desc)`,
+      })
+      .from(participant)
+      .innerJoin(user, eq(user.id, participant.userId))
+      .leftJoin(checkIn, eq(checkIn.participantId, participant.id))
+      .where(eq(participant.challengeId, challengeId))
+      .groupBy(participant.id)
+      .orderBy(desc(score), asc(participant.joinedAt), asc(participant.id));
+
+    return standingsSchema.parse(rows);
+  });
+
+export const getCheckInHistory = createServerFn({ method: "GET" })
+  .validator(historyInputSchema)
+  .handler(async ({ data }) => {
+    const viewer = await requireUser();
+    return getDb()
+      .select({
+        id: checkIn.id,
+        challengeDate: checkIn.challengeDate,
+        note: checkIn.note,
+        attachmentKey: checkIn.attachmentKey,
+      })
+      .from(checkIn)
+      .innerJoin(participant, eq(participant.id, checkIn.participantId))
+      .innerJoin(viewerMembership, sameChallengeAsViewer(viewer.id))
+      .where(
+        and(eq(participant.challengeId, data.challengeId), eq(participant.id, data.participantId)),
+      )
+      .orderBy(desc(checkIn.challengeDate));
   });
 
 export const createChallenge = createServerFn({ method: "POST" })

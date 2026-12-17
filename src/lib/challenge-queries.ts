@@ -1,7 +1,13 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { redirect } from "@tanstack/react-router";
 import type { CheckInResponse } from "./challenge-validation";
-import { getChallenge, getViewer, listChallenges } from "./challenges.functions";
+import {
+  getChallenge,
+  getCheckInHistory,
+  getStandings,
+  getViewer,
+  listChallenges,
+} from "./challenges.functions";
 
 const pageQueryDefaults = { staleTime: 30_000, networkMode: "always" } as const;
 
@@ -25,7 +31,24 @@ export function challengeDetailsQuery(challengeId: string) {
   });
 }
 
+export function standingsQuery(challengeId: string) {
+  return queryOptions({
+    ...pageQueryDefaults,
+    queryKey: [...challengeDetailsQuery(challengeId).queryKey, "standings"],
+    queryFn: () => getStandings({ data: { challengeId } }),
+  });
+}
+
+export function historyQuery(challengeId: string, participantId: string) {
+  return queryOptions({
+    ...pageQueryDefaults,
+    queryKey: [...standingsQuery(challengeId).queryKey, participantId],
+    queryFn: () => getCheckInHistory({ data: { challengeId, participantId } }),
+  });
+}
+
 export function recordCheckIn(queryClient: QueryClient, created: CheckInResponse) {
+  void queryClient.invalidateQueries({ queryKey: standingsQuery(created.challengeId).queryKey });
   queryClient.setQueryData(challengeDetailsQuery(created.challengeId).queryKey, (current) =>
     current
       ? {

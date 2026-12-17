@@ -5,6 +5,7 @@ import { AppShell } from "@/components/challenges/app-shell";
 import { ChallengeDetails } from "@/components/challenges/challenge-details";
 import { CheckInConfetti } from "@/components/challenges/check-in-confetti";
 import { CheckInDialog } from "@/components/challenges/check-in-dialog";
+import { CheckInHistory } from "@/components/challenges/check-in-history";
 import { RequestError } from "@/components/challenges/request-error";
 import { useFailureToast, useToast } from "@/components/ui/toast";
 import {
@@ -17,6 +18,8 @@ import { getChallengeDayStateForDate } from "@/lib/challenge-format";
 import { joinChallenge } from "@/lib/challenges.functions";
 
 export const Route = createFileRoute("/challenges/$challengeId")({
+  validateSearch: (search): { participant?: string } =>
+    typeof search.participant === "string" ? { participant: search.participant } : {},
   headers: () => ({ "Cache-Control": "private, no-store" }),
   loader: async ({ context: { queryClient }, params: { challengeId } }) => {
     if (await loadChallengeViewer(queryClient)) {
@@ -28,6 +31,7 @@ export const Route = createFileRoute("/challenges/$challengeId")({
 
 function ChallengeDetailsPage() {
   const { challengeId } = Route.useParams();
+  const { participant } = Route.useSearch();
   const [checkInOpen, setCheckInOpen] = useState(false);
   const [confettiKey, setConfettiKey] = useState(0);
   const queryClient = useQueryClient();
@@ -88,8 +92,11 @@ function ChallengeDetailsPage() {
             onRetry={() => void challenge.refetch()}
           />
         </div>
+      ) : participant && challenge.data.isJoined ? (
+        <CheckInHistory key={participant} challenge={challenge.data} participantId={participant} />
       ) : (
         <ChallengeDetails
+          key={`${challengeId}:${challenge.data.isJoined}`}
           challenge={challenge.data}
           isJoining={join.isPending}
           onJoin={() => join.mutate()}

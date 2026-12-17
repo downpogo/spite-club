@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { env } from "cloudflare:workers";
 import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
+import { sameChallengeAsViewer, viewerMembership } from "@/db/challenge-membership";
 import { checkIn, participant } from "@/db/schema";
 import { getAuth } from "@/lib/auth.server";
 
@@ -27,20 +28,14 @@ export const Route = createFileRoute("/attachments/$")({
           return new Response("Attachment not found", { status: 404 });
         }
 
-        // This slice exposes each Check-in Attachment only to its owner.
-        const [owned] = await drizzle(env.DB)
+        const [visible] = await drizzle(env.DB)
           .select({ key: checkIn.attachmentKey })
           .from(checkIn)
           .innerJoin(participant, eq(participant.id, checkIn.participantId))
-          .where(
-            and(
-              eq(checkIn.id, match[1]),
-              eq(checkIn.attachmentKey, key),
-              eq(participant.userId, session.user.id),
-            ),
-          )
+          .innerJoin(viewerMembership, sameChallengeAsViewer(session.user.id))
+          .where(and(eq(checkIn.id, match[1]), eq(checkIn.attachmentKey, key)))
           .limit(1);
-        if (!owned) {
+        if (!visible) {
           return new Response("Attachment not found", { status: 404 });
         }
 
@@ -53,7 +48,7 @@ export const Route = createFileRoute("/attachments/$")({
           headers: {
             "Content-Type": contentTypes[match[2].toLowerCase() as keyof typeof contentTypes],
             "Content-Length": String(object.size),
-            "Cache-Control": "private, max-age=3600",
+            "Cache-Control": "private, no-store",
             ETag: object.httpEtag,
             Vary: "Cookie",
             "X-Content-Type-Options": "nosniff",

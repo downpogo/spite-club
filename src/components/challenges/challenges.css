@@ -276,6 +276,7 @@ html,
 }
 
 .challenge-card,
+.club-list-panel,
 .challenge-details {
   min-width: 0;
   border: var(--club-keyline) solid var(--club-text);
@@ -639,11 +640,12 @@ html,
   overscroll-behavior: contain;
 }
 
+.attachment-viewer::backdrop,
 .challenge-dialog::backdrop {
   background: var(--club-overlay);
 }
 
-body:has(.challenge-dialog[open]) {
+body:has(.challenge-dialog[open], .attachment-viewer[open]) {
   overflow: hidden;
 }
 
@@ -1149,5 +1151,239 @@ body:has(.challenge-dialog[open]) {
     inset-block: 0;
     height: fit-content;
     margin-block: auto;
+  }
+}
+
+.challenge-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--club-space-xs);
+  margin-bottom: var(--club-gutter);
+  padding: var(--club-space-xs);
+  border: var(--club-keyline) solid var(--club-text);
+  border-radius: var(--club-button-radius);
+  background: var(--club-panel);
+}
+
+.challenge-tabs button {
+  cursor: pointer;
+  min-height: var(--club-space-xl);
+  border-radius: var(--comic-dot);
+  font-weight: var(--club-ui-weight);
+}
+
+.challenge-tabs [aria-selected="true"] {
+  background: var(--comic-accent);
+  color: var(--club-on-accent);
+}
+
+.standings-heading,
+.club-list-heading,
+.history-entry,
+.history-person h1,
+.standing {
+  display: flex;
+  gap: var(--comic-cuff);
+  align-items: center;
+}
+
+.standings-heading,
+.club-list-heading {
+  justify-content: space-between;
+}
+
+.standings-heading {
+  flex-wrap: wrap;
+  margin-bottom: var(--club-space-md);
+  overflow-wrap: anywhere;
+}
+
+.standings-heading h1,
+.club-list-heading h2,
+.standing strong {
+  font-size: var(--club-card-title-size);
+  font-weight: var(--club-ui-weight);
+  letter-spacing: var(--club-tight);
+}
+
+.club-list-panel {
+  padding: var(--club-space-md);
+}
+
+.club-list-heading {
+  padding-bottom: var(--comic-cuff);
+  gap: var(--comic-dot);
+  font-weight: var(--club-ui-weight);
+}
+
+.club-list-heading > span,
+.standing-rank,
+.standings-hint {
+  color: var(--club-muted);
+  font-size: var(--club-small-size);
+  flex: none;
+}
+
+.standing,
+.history-entry {
+  min-height: var(--club-cta-height);
+  border-top: var(--club-keyline) solid var(--club-surface);
+}
+
+.standing {
+  gap: var(--comic-dot);
+  font-weight: var(--club-ui-weight);
+  font-variant-numeric: tabular-nums;
+}
+
+.standing-rank {
+  min-width: var(--club-gutter);
+  text-align: center;
+}
+
+.standing .participant-avatar {
+  font-size: var(--club-small-size);
+}
+
+.standing:nth-child(3n) .participant-avatar {
+  background: var(--comic-land);
+}
+
+.standing:nth-child(3n + 1) .participant-avatar {
+  background: var(--comic-sea);
+}
+
+.standing-name,
+.history-person h1 > span:last-child,
+.history-person p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.standing strong {
+  margin-left: auto;
+}
+
+.standings-hint {
+  text-align: center;
+  margin-top: var(--club-gutter);
+}
+
+.club-app:has(.history-content) {
+  height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.history-content,
+.history-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.history-content {
+  max-width: var(--club-detail-width);
+  gap: var(--club-gutter);
+}
+
+.history-content .challenge-details-heading {
+  margin-bottom: 0;
+}
+
+.history-person h1 {
+  font-size: var(--club-heading-size);
+  font-weight: var(--club-ui-weight);
+}
+
+.history-person p {
+  color: var(--club-muted);
+  margin-top: var(--comic-dot);
+}
+
+.history-list {
+  border-radius: 0;
+  overscroll-behavior-y: contain;
+}
+
+.history-entry {
+  padding-block: var(--comic-cuff);
+  justify-content: space-between;
+}
+
+.history-entry h3 {
+  font-weight: var(--club-ui-weight);
+}
+
+.history-entry p {
+  margin-top: var(--club-space-xs);
+  white-space: pre-wrap;
+  color: var(--club-muted);
+}
+
+.history-thumbnail {
+  flex: none;
+  width: var(--club-header-height);
+  min-height: var(--club-space-xl);
+  cursor: zoom-in;
+}
+
+.history-thumbnail img {
+  width: 100%;
+  height: var(--club-field-height);
+  object-fit: cover;
+  border-radius: var(--comic-dot);
+}
+
+.attachment-viewer {
+  margin: auto;
+  max-width: min(calc(100% - var(--club-gap)), var(--club-content-width));
+  max-height: calc(100dvh - var(--club-gap));
+  background: transparent;
+  color: var(--club-text);
+}
+
+.attachment-viewer .dialog-close {
+  margin: 0 0 var(--comic-dot) auto;
+  background: var(--club-panel);
+}
+
+.attachment-viewer img {
+  max-height: calc(100dvh - var(--club-gap) - var(--club-space-xl) - var(--comic-dot));
+  object-fit: contain;
+  border-radius: var(--comic-dot);
+}
+
+@media (width < 720px) {
+  .challenge-details-content {
+    padding-top: var(--comic-cuff);
+  }
+
+  .challenge-details-content .challenge-details-heading {
+    margin-bottom: var(--comic-cuff);
+  }
+
+  .standings-heading .club-button {
+    width: 100%;
+  }
+}
+
+@media (width <= 360px) {
+  .challenge-details-content,
+  .history-content {
+    padding-inline: var(--comic-cuff);
+  }
+}
+
+@media (height <= 540px) {
+  .club-app:has(.history-content) .club-header {
+    display: none;
+  }
+
+  .history-content {
+    padding-block: var(--comic-dot);
+    gap: var(--comic-dot);
   }
 }

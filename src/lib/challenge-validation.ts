@@ -54,6 +54,18 @@ export const challengeCardSchema = challengeSummarySchema.extend({
 
 export const challengeListSchema = z.array(challengeCardSchema);
 
+export const standingsSchema = z.array(
+  participantPreviewSchema.extend({
+    score: z.number().int().nonnegative(),
+    rank: z.number().int().positive(),
+  }),
+);
+
+export const historyInputSchema = z.object({
+  challengeId: z.string().min(1).max(100),
+  participantId: z.string().min(1).max(100),
+});
+
 export const challengeIdSchema = z
   .object({
     challengeId: z.string("Challenge ID is required.").trim().min(1).max(100),
