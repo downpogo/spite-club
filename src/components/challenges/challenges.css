@@ -34,6 +34,7 @@
   --club-breath: 40px;
   --club-space-xl: 48px;
   --club-space-2xl: 64px;
+  --club-google-size: 22px;
   --club-field-height: 52px;
   --club-cta-height: 58px;
   --club-header-height: 76px;
@@ -155,14 +156,66 @@ html,
   align-items: center;
   gap: var(--comic-dot);
   min-width: 0;
+  min-height: var(--club-space-xl);
+  cursor: pointer;
   font-size: var(--club-small-size);
   font-weight: var(--club-sub-weight);
 }
 
-.club-user span:last-child {
+.club-user-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.club-user > svg {
+  flex: none;
+  width: var(--club-space-md);
+  height: var(--club-space-md);
+}
+
+.club-user[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
+}
+
+.account-menu {
+  width: calc(var(--club-gap) * 4);
+  color: var(--club-text);
+  background: var(--club-panel);
+  border: var(--club-keyline) solid currentColor;
+  border-radius: var(--club-button-radius);
+  box-shadow: var(--club-print-offset) var(--club-print-offset) var(--club-button-shadow);
+  transform: translateY(calc(-1 * var(--club-keyline)));
+}
+
+.account-action {
+  display: flex;
+  align-items: center;
+  gap: var(--comic-cuff);
+  min-height: var(--club-space-xl);
+  padding-inline: var(--comic-cuff);
+  border-radius: var(--comic-dot);
+  font: var(--club-ui-weight) var(--club-body-size) / var(--club-body-leading) var(--club-ui);
+  cursor: pointer;
+}
+
+.account-action svg {
+  width: var(--club-google-size);
+  height: var(--club-google-size);
+}
+
+.account-action[data-highlighted] {
+  background: var(--comic-accent);
+  color: var(--club-on-accent);
+  outline: none;
+}
+
+@media (width >= 720px) {
+  .account-menu {
+    width: calc(var(--club-gap) * 5);
+    padding: var(--club-print-offset);
+    transform: translateY(var(--comic-dot));
+  }
 }
 
 .club-content {
