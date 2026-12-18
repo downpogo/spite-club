@@ -5,11 +5,81 @@
   --motion-sprint: 10%;
   --motion-standard: 200ms;
   --motion-dialog: 250ms;
+  --motion-celebration: 1400ms;
   --motion-stagger: 50ms;
   --motion-compress: 0.97;
   --motion-enter: 0.95;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+.check-in-confetti {
+  position: fixed;
+  z-index: 3;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.check-in-confetti-piece {
+  position: absolute;
+  top: -6%;
+  left: var(--confetti-left);
+  width: calc(var(--comic-dot) + var(--comic-rule));
+  height: var(--club-space-md);
+  border-radius: var(--comic-corner);
+  background: var(--confetti-color);
+  opacity: 0;
+  animation: check-in-confetti-fall var(--motion-celebration) var(--ease-out) both;
+  animation-delay: calc(var(--confetti-order) * var(--motion-stagger));
+
+  &:nth-child(3n) {
+    width: var(--club-space-md);
+    height: calc(var(--comic-dot) + var(--comic-rule));
+    border-radius: var(--comic-round);
+  }
+
+  &:nth-child(4n + 1) {
+    border-radius: var(--comic-round);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    top: var(--confetti-rest);
+    transform: none;
+    animation-name: check-in-confetti-fade;
+    animation-delay: 0ms;
+  }
+}
+
+@keyframes check-in-confetti-fall {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, calc(-2 * var(--club-space-md)), 0) rotate(0deg);
+  }
+  12% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--confetti-drift), var(--confetti-rest), 0)
+      rotate(var(--confetti-spin));
+  }
+}
+
+@keyframes check-in-confetti-fade {
+  0% {
+    opacity: 0;
+  }
+  15%,
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

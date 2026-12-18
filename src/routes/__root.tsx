@@ -6,6 +6,7 @@ import bangersFont from "@fontsource/bangers/files/bangers-latin-400-normal.woff
 import favicon from "@/assets/favicon.svg?url";
 import socialImage from "@/assets/og-image.png?url";
 import type { ReactNode } from "react";
+import { CheckInConfettiProvider } from "@/components/challenges/check-in-confetti";
 import { ToastProvider } from "@/components/ui/toast";
 import styles from "../styles.css?url";
 
@@ -70,7 +71,9 @@ function RootDocument({ children }: { children: ReactNode }) {
           delete document.body.dataset.pointer;
         }}
       >
-        <ToastProvider>{children}</ToastProvider>
+        <CheckInConfettiProvider>
+          <ToastProvider>{children}</ToastProvider>
+        </CheckInConfettiProvider>
         <Scripts />
       </body>
     </html>

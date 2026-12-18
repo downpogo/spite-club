@@ -3,7 +3,6 @@ import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { AppShell } from "@/components/challenges/app-shell";
 import { ChallengeDetails } from "@/components/challenges/challenge-details";
-import { CheckInConfetti } from "@/components/challenges/check-in-confetti";
 import { CheckInDialog } from "@/components/challenges/check-in-dialog";
 import { CheckInHistory } from "@/components/challenges/check-in-history";
 import { RequestError } from "@/components/challenges/request-error";
@@ -33,7 +32,6 @@ function ChallengeDetailsPage() {
   const { challengeId } = Route.useParams();
   const { participant } = Route.useSearch();
   const [checkInOpen, setCheckInOpen] = useState(false);
-  const [confettiKey, setConfettiKey] = useState(0);
   const queryClient = useQueryClient();
   const toast = useToast();
   const viewer = useQuery(viewerQuery);
@@ -108,10 +106,8 @@ function ChallengeDetailsPage() {
           challenge={challenge.data}
           open={checkInOpen}
           onClose={() => setCheckInOpen(false)}
-          onCheckedIn={() => setConfettiKey(Date.now())}
         />
       )}
-      {confettiKey > 0 && <CheckInConfetti key={confettiKey} onDone={() => setConfettiKey(0)} />}
     </AppShell>
   );
 }

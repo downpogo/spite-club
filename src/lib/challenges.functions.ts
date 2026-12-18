@@ -390,6 +390,5 @@ export const createCheckIn = createServerFn({ method: "POST" })
     return checkInResponseSchema.parse({
       ...created,
       challengeId: data.challengeId,
-      isFirstCheckIn: !existing,
     });
   });

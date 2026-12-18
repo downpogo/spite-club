@@ -3,7 +3,6 @@ import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { AppShell } from "@/components/challenges/app-shell";
 import { ChallengeCard, LoadingChallengeCards } from "@/components/challenges/challenge-card";
-import { CheckInConfetti } from "@/components/challenges/check-in-confetti";
 import { CheckInDialog } from "@/components/challenges/check-in-dialog";
 import { CreateChallengeDialog } from "@/components/challenges/create-challenge-dialog";
 import { EmptyChallenges } from "@/components/challenges/empty-challenges";
@@ -28,7 +27,6 @@ function ChallengesPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [createdId, setCreatedId] = useState<string>();
   const [checkInChallenge, setCheckInChallenge] = useState<ChallengeCardData | null>(null);
-  const [confettiKey, setConfettiKey] = useState(0);
   const viewer = useQuery(viewerQuery);
   const challenges = useQuery({
     ...challengeListQuery,
@@ -101,10 +99,8 @@ function ChallengesPage() {
           challenge={checkInChallenge}
           open
           onClose={() => setCheckInChallenge(null)}
-          onCheckedIn={() => setConfettiKey(Date.now())}
         />
       )}
-      {confettiKey > 0 && <CheckInConfetti key={confettiKey} onDone={() => setConfettiKey(0)} />}
     </AppShell>
   );
 }

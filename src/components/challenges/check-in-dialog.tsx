@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ImagePlus, X } from "lucide-react";
 import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from "react";
+import { useCheckInConfetti } from "@/components/challenges/check-in-confetti";
 import { ClubButton } from "@/components/ui/club-button";
 import { leave } from "@/components/ui/motion";
 import { useToast } from "@/components/ui/toast";
@@ -20,10 +21,9 @@ type CheckInDialogProps = {
   challenge: ChallengeSummary;
   open: boolean;
   onClose: () => void;
-  onCheckedIn: () => void;
 };
 
-export function CheckInDialog({ challenge, open, onClose, onCheckedIn }: CheckInDialogProps) {
+export function CheckInDialog({ challenge, open, onClose }: CheckInDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const toastRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -35,6 +35,7 @@ export function CheckInDialog({ challenge, open, onClose, onCheckedIn }: CheckIn
   const [isRemoving, setIsRemoving] = useState(false);
   const queryClient = useQueryClient();
   const toast = useToast();
+  const celebrateCheckIn = useCheckInConfetti();
   const mutation = useMutation({
     networkMode: "always",
     mutationFn: (selected: AttachmentSelection | null) => {
@@ -44,12 +45,7 @@ export function CheckInDialog({ challenge, open, onClose, onCheckedIn }: CheckIn
     onSuccess: async (created) => {
       if (dialogRef.current) await leave(dialogRef.current, dismiss);
       recordCheckIn(queryClient, created);
-      if (
-        created.isFirstCheckIn &&
-        document.body.hasAttribute("data-pointer") &&
-        !window.matchMedia("(prefers-reduced-motion: reduce)").matches
-      )
-        onCheckedIn();
+      celebrateCheckIn();
     },
     onError: (error) => {
       const message =
