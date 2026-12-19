@@ -1373,6 +1373,7 @@ body:has(.challenge-dialog[open], .attachment-viewer[open]) {
 }
 
 .history-list {
+  padding-inline-end: var(--comic-cuff);
   border-radius: 0;
   overscroll-behavior-y: contain;
 }
