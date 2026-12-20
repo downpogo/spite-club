@@ -197,6 +197,8 @@ await test("private help lists the menu, explains linking and never discloses a 
   const help = messages[0].text;
   assert.match(help, /Connect Telegram/);
   assert.match(help, /5 minutes/);
+  assert.ok(help.includes("https://spite.example"));
+  assert.ok(!help.includes("/challenges"));
   assert.ok(!help.includes(token) && !help.includes(code));
   for (const { command, description } of telegramCommands) {
     assert.ok(help.includes(`/${command} — ${description}`));
@@ -208,7 +210,7 @@ await test("private help lists the menu, explains linking and never discloses a 
   assert.equal(await getLink(db, alex), null);
 });
 
-await test("linked help points to web Check-ins and only an explicit /unlink disconnects", async (t) => {
+await test("linked help shares the base website and only an explicit /unlink disconnects", async (t) => {
   const { db, send, messages } = botChat(t);
   const { id, token } = await beginLink(db, alex);
   await send(`/start@SpiteClubTestBot ${token}`);
@@ -216,7 +218,9 @@ await test("linked help points to web Check-ins and only an explicit /unlink dis
   await confirmLink(db, secret, alex, id, code);
   await send("/help");
   assert.match(messages[1].text, /is connected/);
-  assert.ok(messages[1].text.includes("https://spite.example/challenges"));
+  assert.ok(messages[1].text.includes("https://spite.example"));
+  assert.ok(!messages[1].text.includes("/challenges"));
+  assert.ok(!messages[1].text.includes("Send /checkin or a photo"));
   assert.ok(!messages[1].text.includes("Connect Telegram"));
   await send("/unlink@OtherBot");
   await send("/unlink now");

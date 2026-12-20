@@ -29,16 +29,9 @@ function parseCommand(text: string | undefined, botUsername: string): ParsedComm
 
 async function guidance(env: TelegramEnv, senderId: string, showHelp: boolean) {
   const linked = await getLinkBySender(env.DB, "telegram", senderId);
-  const website = new URL("/challenges", env.BETTER_AUTH_URL).href;
+  const website = new URL(env.BETTER_AUTH_URL).origin;
   const instructions = linked
-    ? [
-        "Telegram is connected to Spite Club.",
-        "",
-        "Send /checkin or a photo to check in.",
-        "Some Challenges require a photo.",
-        "",
-        `Manage Challenges: ${website}`,
-      ].join("\n")
+    ? ["Telegram is connected to Spite Club.", "", website].join("\n")
     : [
         "Connect Telegram to Spite Club",
         `1. Sign in at ${website}`,
