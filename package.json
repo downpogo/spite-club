@@ -68,6 +68,7 @@
     "oxlint-tsgolint": "7.0.2009",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
+    "undici": "7.30.5",
     "vite": "^8.4.2"
   }
 }

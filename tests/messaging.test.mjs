@@ -260,10 +260,57 @@ function botApi(t, overrides = {}) {
     const method = new URL(url).pathname.split("/").at(-1);
     const data = JSON.parse(options.body);
     calls.push({ method, data });
-    return Response.json({ ok: true, result: methods[method](data) });
+    const result = methods[method](data);
+    return result instanceof Response ? result : Response.json({ ok: true, result });
   });
   return calls;
 }
+
+await test("deployment recovers from a Telegram connection timeout without resetting the webhook", async (t) => {
+  let attempts = 0;
+  const calls = botApi(t, {
+    getMe: () => {
+      if (++attempts === 1) {
+        throw new TypeError("fetch failed", {
+          cause: Object.assign(new Error(), { code: "ETIMEDOUT" }),
+        });
+      }
+      return { username: menu.username };
+    },
+  });
+  assert.equal(await configureTelegram(menu, "test"), "Updated private chat commands");
+  assert.deepEqual(
+    calls.map(({ method }) => method),
+    ["getMe", "getMe", "getWebhookInfo", "getMyCommands", "setMyCommands", "getMyCommands"],
+  );
+});
+
+await test("deployment bounds Telegram connection retries and keeps tokens out of errors", async (t) => {
+  const calls = botApi(t, {
+    getMe: () => {
+      throw new TypeError(`Failed to fetch https://api.telegram.org/bot${secret}/getMe`);
+    },
+  });
+  await assert.rejects(configureTelegram(menu, secret), (error) => {
+    assert.match(error.message, /Telegram getMe failed.*network/i);
+    assert.ok(!error.stack.includes(secret));
+    assert.equal(error.cause, undefined);
+    return true;
+  });
+  assert.equal(calls.length, 3);
+});
+
+await test("deployment reports Telegram authentication errors without retries or response details", async (t) => {
+  const calls = botApi(t, {
+    getMe: () => Response.json({ ok: false, description: secret }, { status: 401 }),
+  });
+  await assert.rejects(configureTelegram(menu, secret), (error) => {
+    assert.match(error.message, /Telegram getMe failed.*HTTP 401/);
+    assert.ok(!error.stack.includes(secret));
+    return true;
+  });
+  assert.equal(calls.length, 1);
+});
 
 await test("setup registers the webhook and verifies the private menu; deploy skips unchanged commands", async (t) => {
   const calls = botApi(t);

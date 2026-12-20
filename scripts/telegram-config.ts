@@ -1,3 +1,5 @@
+import { Agent } from "undici";
+
 export type TelegramMenu = {
   username: string;
   url: string | undefined;
@@ -6,6 +8,14 @@ export type TelegramMenu = {
 
 const privateChats = { scope: { type: "all_private_chats" }, language_code: "" };
 const allowedUpdates = ["message", "callback_query"];
+
+// Node can abandon a slow IPv4 connection after 250 ms and try an unreachable
+// IPv6 address. Give each address longer, only for Telegram setup and menu sync.
+const dispatcher = new Agent({
+  connections: 1,
+  autoSelectFamily: true,
+  autoSelectFamilyAttemptTimeout: 1500,
+});
 
 function hasAllowedUpdates(current: string[] | undefined) {
   return allowedUpdates.every((update) => current?.includes(update));
@@ -32,19 +42,33 @@ export async function configureTelegram(
   endpoint.pathname = "/api/telegram";
 
   async function telegram<T>(method: string, data: object = {}): Promise<T> {
-    // Never include the token-bearing request URL or error cause in deployment logs.
-    const response = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+    const options = {
+      dispatcher,
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
       signal: AbortSignal.timeout(15000),
-      redirect: "error",
-    }).catch(() => null);
-    const body = response?.ok
-      ? await response.json<{ ok: boolean; result: T }>().catch(() => null)
-      : null;
-    if (!body?.ok)
-      throw new Error(`Telegram ${method} failed. Check your bot settings and network.`);
+      redirect: "error" as const,
+    };
+    // These methods read settings or set the same configuration on each attempt.
+    // Keep one deadline and never expose the token-bearing URL or raw errors.
+    let response: Response | undefined;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        response = await fetch(`https://api.telegram.org/bot${token}/${method}`, options);
+        break;
+      } catch {
+        if (options.signal.aborted || attempt === 3) break;
+        await new Promise((resolve) => setTimeout(resolve, 250 * attempt));
+      }
+    }
+    if (!response) throw new Error(`Telegram ${method} failed: network error or timeout.`);
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined);
+      throw new Error(`Telegram ${method} failed: HTTP ${response.status}.`);
+    }
+    const body = await response.json<{ ok: boolean; result: T }>().catch(() => null);
+    if (!body?.ok) throw new Error(`Telegram ${method} failed: invalid API response.`);
     return body.result;
   }
 
