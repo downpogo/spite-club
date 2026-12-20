@@ -9,6 +9,10 @@ const linkSecret = Config.Redacted("MESSAGING_LINK_SECRET").pipe(
   Config.withDefault(Redacted.make("")),
 );
 
+function workerName(base: string, stage: string) {
+  return stage === "prod" ? base : `${base}-${stage.toLowerCase().replaceAll("_", "-")}`;
+}
+
 const Database = Cloudflare.D1.Database("Database", {
   migrations: "./drizzle",
   primaryLocationHint: "apac",
@@ -22,8 +26,7 @@ const Attachments = Cloudflare.R2.Bucket("Attachments", {
 export const Website = Cloudflare.Website.Vite(
   "Worker",
   Effect.map(Alchemy.Stage, (stage) => ({
-    name:
-      stage === "prod" ? "spite-club" : `spite-club-${stage.toLowerCase().replaceAll("_", "-")}`,
+    name: workerName("spite-club", stage),
     dev: { port: 1337, strictPort: true },
     env: {
       DB: Database,
@@ -38,16 +41,20 @@ export const Website = Cloudflare.Website.Vite(
   })),
 );
 
-export const Messaging = Cloudflare.Worker("Messaging", {
-  main: "./src/messaging/worker.ts",
-  dev: { port: 1338, strictPort: true },
-  env: {
-    DB: Database,
-    MESSAGING_LINK_SECRET: linkSecret,
-    TELEGRAM_BOT_TOKEN: Config.Redacted("TELEGRAM_BOT_TOKEN"),
-    TELEGRAM_WEBHOOK_SECRET: Config.Redacted("TELEGRAM_WEBHOOK_SECRET"),
-  },
-});
+export const Messaging = Cloudflare.Worker(
+  "Messaging",
+  Effect.map(Alchemy.Stage, (stage) => ({
+    name: workerName("spite-club-messaging", stage),
+    main: "./src/messaging/worker.ts",
+    dev: { port: 1338, strictPort: true },
+    env: {
+      DB: Database,
+      MESSAGING_LINK_SECRET: linkSecret,
+      TELEGRAM_BOT_TOKEN: Config.Redacted("TELEGRAM_BOT_TOKEN"),
+      TELEGRAM_WEBHOOK_SECRET: Config.Redacted("TELEGRAM_WEBHOOK_SECRET"),
+    },
+  })),
+);
 
 export default Alchemy.Stack(
   "Spite Club",
