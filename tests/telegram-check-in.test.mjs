@@ -478,7 +478,11 @@ await test("Check-in success renders the Challenge leaderboard as a Markdown tab
   const { db, api, send } = setup(t);
   await link(db);
   await link(db, { userId: "sam", externalUserId: String(samId) });
-  const challengeId = addChallenge(db, { name: "Walking" });
+  const challengeId = addChallenge(db, {
+    name: "Walking",
+    startDate: shiftDate(day(), -2),
+    durationDays: 30,
+  });
   join(db, challengeId, "alex");
   const samParticipant = join(db, challengeId, "sam");
   addCheckInRow(db, samParticipant, { challengeDate: shiftDate(day(), -1) });
@@ -489,7 +493,9 @@ await test("Check-in success renders the Challenge leaderboard as a Markdown tab
   await send(callbackUpdate(skip.callback_data));
 
   const markdown = api.edits.at(-1).rich_message.markdown;
-  assert.match(markdown, /^Checked in for Walking · .+ \(IST\)\.\n\n/);
+  assert.ok(
+    markdown.startsWith(`Checked in for Walking · ${formatChallengeDay(day())} (IST).\n\n`),
+  );
   assert.match(
     markdown,
     /\| Rank \| Participant \| Check-ins \|\n\| ---: \| :--- \| ---: \|\n\| 1 \| sam \| 2 \|\n\| 2 \| alex \| 1 \|/,
@@ -504,7 +510,7 @@ await test("Check-in success renders the Challenge leaderboard as a Markdown tab
   await send(textUpdate("/leaderboard@SpiteClubTestBot"));
   assert.equal(
     api.messages.at(-1).rich_message.markdown,
-    markdown.replace(/^Checked in for Walking .+/, "Leaderboard for Walking"),
+    markdown.replace(/^Checked in for Walking .+/, "Leaderboard for Walking · Day 3 of 30"),
   );
   assert.equal(checkInCount(db), 3);
   assert.equal(interactionCount(db), 0);
@@ -517,7 +523,12 @@ await test("/leaderboard shows all active joined Challenges and edits the picker
   join(db, addChallenge(db, { name: "Yoga", startDate: shiftDate(day(), 2) }));
   join(db, addChallenge(db, { name: "Run", startDate: shiftDate(day(), -20) }));
   join(db, addChallenge(db, { name: "Swimming" }), "sam");
-  const walking = addChallenge(db, { name: "Walking", attachmentRequired: true });
+  const walking = addChallenge(db, {
+    name: "Walking",
+    attachmentRequired: true,
+    startDate: shiftDate(day(), -9),
+    durationDays: 10,
+  });
   addCheckInRow(db, join(db, walking));
   const sam = join(db, walking, "sam");
 
@@ -538,7 +549,7 @@ await test("/leaderboard shows all active joined Challenges and edits the picker
   assert.equal(
     edit.rich_message.markdown,
     [
-      "Leaderboard for Walking",
+      "Leaderboard for Walking · Day 10 of 10",
       "",
       "| Rank | Participant | Check-ins |",
       "| ---: | :--- | ---: |",
@@ -561,10 +572,28 @@ await test("/leaderboard shows zero scores and never starts a Check-in", async (
   join(db, addChallenge(db, { name: "Walk | Run", attachmentRequired: true }));
   await send(textUpdate("/leaderboard"));
   const markdown = api.messages.at(-1).rich_message.markdown;
-  assert.ok(markdown.startsWith("Leaderboard for Walk \\| Run\n\n"));
+  assert.ok(markdown.startsWith("Leaderboard for Walk \\| Run · Day 1 of 10\n\n"));
   assert.ok(markdown.includes("| 1 | alex | 0 |"));
   assert.equal(interactionCount(db), 0);
   assert.equal(checkInCount(db), 0);
+});
+
+await test("/leaderboard advances the Challenge day at IST midnight", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-20T18:29:59Z") });
+  const { db, api, send } = setup(t);
+  await link(db);
+  join(db, addChallenge(db, { startDate: "2026-12-20", durationDays: 30 }));
+  await send(textUpdate("/leaderboard"));
+  assert.match(
+    api.messages.at(-1).rich_message.markdown,
+    /^Leaderboard for Walking · Day 1 of 30\n/,
+  );
+  t.mock.timers.tick(1000);
+  await send(textUpdate("/leaderboard"));
+  assert.match(
+    api.messages.at(-1).rich_message.markdown,
+    /^Leaderboard for Walking · Day 2 of 30\n/,
+  );
 });
 
 await test("a leaderboard pick for a due Challenge uses the shared picker without starting a Check-in", async (t) => {

@@ -13,6 +13,7 @@ import {
   formatChallengeDay,
   formatChallengeEndDate,
   getCurrentChallengeDate,
+  getElapsedChallengeDays,
 } from "../lib/challenge-format";
 import { loadStandings } from "../lib/standings.server";
 import { loadJoinedChallenges } from "./check-in-challenges";
@@ -129,14 +130,16 @@ async function showLeaderboard(
   env: TelegramEnv,
   chatId: number | string,
   challenge: CheckInChallenge,
-  { checkInDate, messageId }: { checkInDate?: string; messageId?: number } = {},
+  options: { messageId?: number } & ({ checkInDate: string } | { now: Date }),
 ): Promise<FlowResult> {
+  const { messageId } = options;
   const standings = await loadStandings(env.DB, challenge.id);
   const name = escapeMarkdown(challenge.name);
+  const { startDate, durationDays } = challenge;
   const markdown = [
-    checkInDate
-      ? `Checked in for ${name} · ${formatChallengeDay(checkInDate)} (IST).`
-      : `Leaderboard for ${name}`,
+    "checkInDate" in options
+      ? `Checked in for ${name} · ${formatChallengeDay(options.checkInDate)} (IST).`
+      : `Leaderboard for ${name} · Day ${getElapsedChallengeDays(startDate, durationDays, options.now) + 1} of ${durationDays}`,
     "",
     "| Rank | Participant | Check-ins |",
     "| ---: | :--- | ---: |",
@@ -540,7 +543,9 @@ export async function handleChallengeCommand(
   if (target.kind === "all_done") return sendText(env, chatId, allDoneCopy(target.challenges));
 
   const leaderboard = command === "leaderboard";
-  if (leaderboard && target.kind === "auto") return showLeaderboard(env, chatId, target.challenge);
+  if (leaderboard && target.kind === "auto") {
+    return showLeaderboard(env, chatId, target.challenge, { now });
+  }
 
   const expiresAt = getInteractionExpiry(now, challengeDate);
   if (expiresAt.getTime() <= nowMs) {
@@ -822,7 +827,7 @@ async function pickInteraction(
   if (leaderboard) {
     const consumed = await consumeInteraction(env.DB, "telegram", interaction.id, now.getTime());
     if (!consumed) return { retryable: false };
-    return showLeaderboard(env, chatId, target.challenge, { messageId });
+    return showLeaderboard(env, chatId, target.challenge, { messageId, now });
   }
 
   if (interaction.state === "awaiting_challenge") {
