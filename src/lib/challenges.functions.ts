@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders, setResponseHeader } from "@tanstack/react-start/server";
 import { env } from "cloudflare:workers";
-import { and, asc, count, desc, eq, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, lte, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { sameChallengeAsViewer, viewerMembership } from "@/db/challenge-membership";
 import { challenge, checkIn, participant, user } from "@/db/schema";
@@ -13,6 +13,7 @@ import {
   getElapsedChallengeDays,
 } from "@/lib/challenge-format";
 import { recordCheckIn } from "@/lib/check-in.server";
+import { loadStandings } from "@/lib/standings.server";
 import { CHECK_IN_IMAGE_SIZE_MESSAGE, CHECK_IN_IMAGE_TYPE_MESSAGE } from "@/lib/check-in-image";
 import type { CheckInErrorCode } from "@/lib/check-in-rules";
 import {
@@ -25,7 +26,6 @@ import {
   createCheckInInputSchema,
   historyInputSchema,
   joinChallengeResponseSchema,
-  standingsSchema,
   viewerSchema,
   type CheckInStatus,
 } from "@/lib/challenge-validation";
@@ -206,23 +206,7 @@ export const getStandings = createServerFn({ method: "GET" })
   .validator(challengeIdSchema)
   .handler(async ({ data: challengeId }) => {
     await requireUser();
-    const score = count(checkIn.id);
-    const rows = await getDb()
-      .select({
-        id: participant.id,
-        name: user.name,
-        image: user.image,
-        score,
-        rank: sql<number>`rank() over (order by ${score} desc)`,
-      })
-      .from(participant)
-      .innerJoin(user, eq(user.id, participant.userId))
-      .leftJoin(checkIn, eq(checkIn.participantId, participant.id))
-      .where(eq(participant.challengeId, challengeId))
-      .groupBy(participant.id)
-      .orderBy(desc(score), asc(participant.joinedAt), asc(participant.id));
-
-    return standingsSchema.parse(rows);
+    return loadStandings(env.DB, challengeId);
   });
 
 export const getCheckInHistory = createServerFn({ method: "GET" })

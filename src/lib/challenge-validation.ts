@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CHECK_IN_ATTACHMENT_MAX_BASE64_LENGTH } from "@/lib/check-in-image";
+import { CHECK_IN_ATTACHMENT_MAX_BASE64_LENGTH } from "./check-in-image";
 
 const isoDate = z.iso.date("Date must be a valid calendar date in YYYY-MM-DD format.");
 

@@ -5,6 +5,10 @@ export type TelegramReply = {
   keyboard?: InlineKeyboard;
 };
 
+export type TelegramRichMessage = {
+  markdown: string;
+};
+
 export type ApiResult<T> = { ok: true; result: T } | { ok: false; retryable: boolean };
 
 export type DownloadResult =
@@ -54,6 +58,31 @@ export function editMessageText(
     text: reply.text,
     link_preview_options: { is_disabled: true },
     reply_markup: { inline_keyboard: reply.keyboard ?? [] },
+  });
+}
+
+export function sendRichMessage(
+  token: string,
+  chatId: number | string,
+  message: TelegramRichMessage,
+): Promise<ApiResult<{ message_id: number }>> {
+  return call<{ message_id: number }>(token, "sendRichMessage", {
+    chat_id: chatId,
+    rich_message: { markdown: message.markdown },
+  });
+}
+
+export function editRichMessageText(
+  token: string,
+  chatId: number | string,
+  messageId: number,
+  message: TelegramRichMessage,
+): Promise<ApiResult<unknown>> {
+  return call<unknown>(token, "editMessageText", {
+    chat_id: chatId,
+    message_id: messageId,
+    rich_message: { markdown: message.markdown },
+    reply_markup: { inline_keyboard: [] },
   });
 }
 

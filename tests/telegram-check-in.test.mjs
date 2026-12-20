@@ -235,6 +235,9 @@ function telegram(t) {
       case "sendMessage":
         messages.push(data);
         return Response.json({ ok: true, result: { message_id: ++nextMessageId } });
+      case "sendRichMessage":
+        messages.push(data);
+        return Response.json({ ok: true, result: { message_id: ++nextMessageId } });
       case "answerCallbackQuery":
         callbacks.push(data);
         return Response.json({ ok: true, result: true });
@@ -461,10 +464,42 @@ await test("/checkin with one optional Challenge offers skip and saves without a
   assert.equal(checkIn.challenge_date, day());
   assert.equal(interactionCount(db), 0);
   const edit = api.edits.at(-1);
-  assert.match(edit.text, /Checked in for Reading/);
-  assert.match(edit.text, new RegExp(formatChallengeDay(day())));
+  const markdown = edit.rich_message.markdown;
+  assert.match(markdown, /Checked in for Reading/);
+  assert.match(markdown, new RegExp(formatChallengeDay(day())));
+  assert.match(markdown, /\| Rank \| Participant \| Check-ins \|/);
+  assert.match(markdown, /\| 1 \| alex \| 1 \|/);
+  assert.match(markdown, /\[View Challenge\]\(https:\/\/spite\.example\/challenges\//);
   assert.deepEqual(edit.reply_markup.inline_keyboard, []);
   assert.ok(api.callbacks.at(-1).callback_query_id);
+});
+
+await test("Check-in success renders the Challenge leaderboard as a Markdown table", async (t) => {
+  const { db, api, send } = setup(t);
+  await link(db);
+  await link(db, { userId: "sam", externalUserId: String(samId) });
+  const challengeId = addChallenge(db, { name: "Walking" });
+  join(db, challengeId, "alex");
+  const samParticipant = join(db, challengeId, "sam");
+  addCheckInRow(db, samParticipant, { challengeDate: shiftDate(day(), -1) });
+  addCheckInRow(db, samParticipant, { challengeDate: shiftDate(day(), -2) });
+
+  await send(textUpdate("/checkin"));
+  const skip = api.messages.at(-1).reply_markup.inline_keyboard[0][0];
+  await send(callbackUpdate(skip.callback_data));
+
+  const markdown = api.edits.at(-1).rich_message.markdown;
+  assert.match(markdown, /^Checked in for Walking · .+ \(IST\)\.\n\n/);
+  assert.match(
+    markdown,
+    /\| Rank \| Participant \| Check-ins \|\n\| ---: \| :--- \| ---: \|\n\| 1 \| sam \| 2 \|\n\| 2 \| alex \| 1 \|/,
+  );
+  assert.match(
+    markdown,
+    new RegExp(
+      `\\n\\n\\[View Challenge\\]\\(https://spite\\.example/challenges/${challengeId}\\)$`,
+    ),
+  );
 });
 
 await test("/checkin with a required Challenge waits for a photo and recovers from R2 failures", async (t) => {
@@ -507,7 +542,7 @@ await test("/checkin with a required Challenge waits for a photo and recovers fr
   assert.equal(checkIn.challenge_date, day());
   assert.equal(bucket.objects.size, 1);
   assert.equal(interactionCount(db), 0);
-  assert.match(api.messages.at(-1).text, /Checked in for Walking/);
+  assert.match(api.messages.at(-1).rich_message.markdown, /Checked in for Walking/);
 });
 
 await test("failed photo download keeps a pending Challenge prompt", async (t) => {
@@ -657,7 +692,7 @@ await test("photo-first with several Challenges saves after one pick and keeps t
   assert.equal(bucket.objects.size, 1);
   assert.equal(interactionCount(db), 0);
   assert.equal(api.edits.length, editsBefore + 1);
-  assert.match(api.edits.at(-1).text, /Checked in for Reading/);
+  assert.match(api.edits.at(-1).rich_message.markdown, /Checked in for Reading/);
   assert.deepEqual(api.edits.at(-1).reply_markup.inline_keyboard, []);
 
   assert.equal(
@@ -687,7 +722,7 @@ await test("photo-first with one Challenge saves once and rejects duplicates and
   assert.equal(checkIn.note, "Walk");
   assert.equal(checkIn.challenge_date, day());
   assert.equal(bucket.objects.size, 1);
-  assert.match(api.messages.at(-1).text, /Checked in for Walking/);
+  assert.match(api.messages.at(-1).rich_message.markdown, /Checked in for Walking/);
   const downloadsAfterSave = api.downloads.length;
 
   await send(photoUpdate({ fileId: "walk-1", date }));
@@ -809,7 +844,7 @@ await test("media validation rejects bad types, long Notes, bad bytes, oversize 
   assert.equal(bucket.objects.size, 1);
   const [stored] = [...bucket.objects.values()];
   assert.equal(stored.options.httpMetadata.contentType, "image/webp");
-  assert.match(api.messages.at(-1).text, /Checked in for Walking/);
+  assert.match(api.messages.at(-1).rich_message.markdown, /Checked in for Walking/);
 });
 
 await test("photo selection picks the largest fitting size and clamps future timestamps", async (t) => {
@@ -866,7 +901,7 @@ await test("photo selection picks the largest fitting size and clamps future tim
   const checkIn = db.sqlite.prepare("SELECT * FROM check_in").get();
   assert.equal(checkIn.challenge_date, day());
   assert.equal(api.calls.find((call) => call.method === "getFile").data.file_id, "photo-medium");
-  assert.match(api.messages.at(-1).text, /Checked in for Today/);
+  assert.match(api.messages.at(-1).rich_message.markdown, /Checked in for Today/);
 });
 
 await test("expired interactions reject callbacks and clean up", async (t) => {
@@ -898,7 +933,7 @@ await test("Telegram 429 returns 503 and a retry does not duplicate the Check-in
   const challengeId = addChallenge(db, { name: "Walking" });
   join(db, challengeId, "alex");
   api.addFile("walk-retry", JPEG);
-  api.fail("sendMessage", 429);
+  api.fail("sendRichMessage", 429);
   const update = photoUpdate({ fileId: "walk-retry", caption: "Retry" });
 
   assert.equal((await send(update)).status, 503);
@@ -1058,7 +1093,7 @@ await test("a pending required Challenge keeps earlier-day photos out and accept
   await send(photoUpdate({ fileId: "pending-walk" }));
   assert.equal(checkInCount(db), 1);
   assert.equal(interactionCount(db), 0);
-  assert.match(api.messages.at(-1).text, /Checked in for Walking/);
+  assert.match(api.messages.at(-1).rich_message.markdown, /Checked in for Walking/);
 });
 
 await test("picker taps for a deleted Challenge explain and clear the interaction", async (t) => {
@@ -1099,7 +1134,7 @@ await test("a failed result edit sends a new message and clears the stale button
   assert.equal(interactionCount(db), 0);
   assert.equal(api.edits.length, editsBefore);
 
-  assert.match(api.messages.at(-1).text, /Checked in for Reading/);
+  assert.match(api.messages.at(-1).rich_message.markdown, /Checked in for Reading/);
   assert.equal(api.markupEdits.at(-1).message_id, 510);
 });
 
@@ -1119,7 +1154,7 @@ await test("a failed callback answer still saves the Check-in and repeats report
   assert.equal(checkInCount(db), 1);
   assert.equal(interactionCount(db), 0);
   assert.equal(api.edits.length, editsBefore + 1);
-  assert.match(api.edits.at(-1).text, /Checked in for Reading/);
+  assert.match(api.edits.at(-1).rich_message.markdown, /Checked in for Reading/);
 
   await send(callbackUpdate(skip.callback_data, { id: "answer-fail-retry" }));
   assert.equal(api.callbacks.at(-1).text, "That selection was already used.");

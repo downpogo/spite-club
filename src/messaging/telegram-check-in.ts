@@ -13,6 +13,7 @@ import {
   formatChallengeEndDate,
   getCurrentChallengeDate,
 } from "../lib/challenge-format";
+import { loadStandings } from "../lib/standings.server";
 import { loadJoinedChallenges } from "./check-in-challenges";
 import {
   beginEvent,
@@ -33,8 +34,10 @@ import {
   clearReplyMarkup,
   downloadFile,
   editMessageText,
+  editRichMessageText,
   getFile,
   sendMessage,
+  sendRichMessage,
   type TelegramReply,
 } from "./telegram-api";
 import type { TelegramEnv } from "./telegram-env";
@@ -109,8 +112,60 @@ function allDoneCopy(challenges: readonly CheckInChallenge[]) {
   return "You already checked in for all your active Challenges today.";
 }
 
-function successCopy(env: TelegramEnv, challenge: CheckInChallenge, challengeDate: string) {
-  return `Checked in for ${challenge.name} · ${formatChallengeDay(challengeDate)} (IST).\nView: ${challengeUrl(env, challenge.id)}`;
+function escapeMarkdown(value: string) {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/\s+/g, " ")
+    .replace(/([\\`*_{}[\]()#+\-.!|~])/g, "\\$1");
+}
+
+async function successMarkdown(
+  env: TelegramEnv,
+  challenge: CheckInChallenge,
+  challengeDate: string,
+) {
+  const standings = await loadStandings(env.DB, challenge.id);
+  const rows = standings.map(
+    (standing) => `| ${standing.rank} | ${escapeMarkdown(standing.name)} | ${standing.score} |`,
+  );
+  return [
+    `Checked in for ${escapeMarkdown(challenge.name)} · ${formatChallengeDay(challengeDate)} (IST).`,
+    "",
+    "| Rank | Participant | Check-ins |",
+    "| ---: | :--- | ---: |",
+    ...rows,
+    "",
+    `[View Challenge](${challengeUrl(env, challenge.id)})`,
+  ].join("\n");
+}
+
+async function sendSuccess(
+  env: TelegramEnv,
+  chatId: number | string,
+  challenge: CheckInChallenge,
+  challengeDate: string,
+): Promise<FlowResult> {
+  const markdown = await successMarkdown(env, challenge, challengeDate);
+  const result = await sendRichMessage(env.TELEGRAM_BOT_TOKEN, chatId, { markdown });
+  return { retryable: !result.ok && result.retryable };
+}
+
+async function editOrSendSuccess(
+  env: TelegramEnv,
+  chatId: number | string,
+  messageId: number,
+  challenge: CheckInChallenge,
+  challengeDate: string,
+): Promise<FlowResult> {
+  const markdown = await successMarkdown(env, challenge, challengeDate);
+  const edited = await editRichMessageText(env.TELEGRAM_BOT_TOKEN, chatId, messageId, { markdown });
+  if (edited.ok) return { retryable: false };
+  const sent = await sendRichMessage(env.TELEGRAM_BOT_TOKEN, chatId, { markdown });
+  // Best effort: take the stale buttons off the old prompt.
+  await clearReplyMarkup(env.TELEGRAM_BOT_TOKEN, chatId, messageId);
+  return { retryable: !sent.ok && sent.retryable };
 }
 
 function failureCopy(env: TelegramEnv, code: CheckInErrorCode, challenge: CheckInChallenge) {
@@ -386,11 +441,7 @@ export async function handleMediaMessage(
     });
     if (outcome.ok) {
       await consumeInteraction(env.DB, "telegram", pending.id, nowMs);
-      return sendText(
-        env,
-        chatId,
-        successCopy(env, membership.challenge, outcome.checkIn.challengeDate),
-      );
+      return sendSuccess(env, chatId, membership.challenge, outcome.checkIn.challengeDate);
     }
     if (resolvesInteraction(outcome.code)) {
       await consumeInteraction(env.DB, "telegram", pending.id, nowMs);
@@ -429,11 +480,7 @@ export async function handleMediaMessage(
       challengeDate: photoDate,
     });
     if (outcome.ok) {
-      return sendText(
-        env,
-        chatId,
-        successCopy(env, target.challenge, outcome.checkIn.challengeDate),
-      );
+      return sendSuccess(env, chatId, target.challenge, outcome.checkIn.challengeDate);
     }
     const result = await sendText(env, chatId, failureCopy(env, outcome.code, target.challenge));
     return transientFailure(outcome.code) ? { retryable: true } : result;
@@ -700,9 +747,13 @@ async function skipInteraction(
   });
   if (outcome.ok) {
     await consumeInteraction(env.DB, "telegram", interaction.id, now.getTime());
-    return editOrSend(env, chatId, messageId, {
-      text: successCopy(env, membership.challenge, outcome.checkIn.challengeDate),
-    });
+    return editOrSendSuccess(
+      env,
+      chatId,
+      messageId,
+      membership.challenge,
+      outcome.checkIn.challengeDate,
+    );
   }
   if (outcome.code === "attachment_required") {
     // The Challenge now requires a photo. Keep the interaction for one.
@@ -819,9 +870,13 @@ async function pickInteraction(
   });
   if (outcome.ok) {
     await consumeInteraction(env.DB, "telegram", interaction.id, now.getTime());
-    return editOrSend(env, chatId, messageId, {
-      text: successCopy(env, membership.challenge, outcome.checkIn.challengeDate),
-    });
+    return editOrSendSuccess(
+      env,
+      chatId,
+      messageId,
+      membership.challenge,
+      outcome.checkIn.challengeDate,
+    );
   }
   if (transientFailure(outcome.code)) {
     await sendText(env, chatId, failureCopy(env, outcome.code, membership.challenge));
