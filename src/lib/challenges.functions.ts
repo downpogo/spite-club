@@ -6,6 +6,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { sameChallengeAsViewer, viewerMembership } from "@/db/challenge-membership";
 import { challenge, checkIn, participant, user } from "@/db/schema";
 import { getAuth } from "@/lib/auth.server";
+import { getLink } from "@/messaging/links";
 import {
   getChallengeDayState,
   getCurrentChallengeDate,
@@ -103,7 +104,12 @@ function getCheckInFields(
 }
 
 export const getViewer = createServerFn({ method: "GET" }).handler(async () => {
-  return viewerSchema.nullable().parse(await findViewer());
+  const viewer = await findViewer();
+  if (!viewer) return null;
+  const telegram = env.TELEGRAM_BOT_USERNAME
+    ? await getLink(env.DB, { userId: viewer.id, provider: "telegram" })
+    : undefined;
+  return viewerSchema.parse({ ...viewer, telegram });
 });
 
 export const listChallenges = createServerFn({ method: "GET" }).handler(async () => {

@@ -12,6 +12,8 @@
     "format": "oxfmt --write",
     "format:check": "oxfmt --check",
     "typecheck": "tsc --noEmit",
+    "test:messaging": "node --test tests/messaging.test.mjs",
+    "telegram:setup": "node --env-file=.env scripts/telegram.mjs",
     "deploy": "alchemy deploy",
     "prepare": "husky"
   },

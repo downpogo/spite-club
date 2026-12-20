@@ -1,4 +1,5 @@
-import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { sql } from "drizzle-orm";
+import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 const timestamps = {
   createdAt: integer("created_at", { mode: "timestamp_ms" })
@@ -20,6 +21,58 @@ export const user = sqliteTable("user", {
   image: text("image"),
   ...timestamps,
 });
+
+// Messaging identities can act through the bot but cannot sign in to the website.
+export const messagingLink = sqliteTable(
+  "messaging_link",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    provider: text("provider").notNull(),
+    externalUserId: text("external_user_id").notNull(),
+    externalDisplayName: text("external_display_name"),
+    linkedAt: integer("linked_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [
+    uniqueIndex("messaging_link_user_provider_idx").on(table.userId, table.provider),
+    uniqueIndex("messaging_link_provider_sender_idx").on(table.provider, table.externalUserId),
+  ],
+);
+
+export const messagingLinkRequest = sqliteTable(
+  "messaging_link_request",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    provider: text("provider").notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    // The verified private chat supplies these fields after the User opens the bot.
+    externalUserId: text("external_user_id"),
+    externalDisplayName: text("external_display_name"),
+    codeHash: text("code_hash"),
+    failedAttempts: integer("failed_attempts").notNull().default(0),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("messaging_link_request_user_provider_idx").on(table.userId, table.provider),
+    index("messaging_link_request_expiry_idx").on(table.expiresAt),
+    check(
+      "messaging_link_request_sender_code",
+      sql`(${table.externalUserId} is null) = (${table.codeHash} is null)`,
+    ),
+    check("messaging_link_request_attempts", sql`${table.failedAttempts} >= 0`),
+    check("messaging_link_request_expiry", sql`${table.expiresAt} > ${table.createdAt}`),
+  ],
+);
 
 export const challenge = sqliteTable(
   "challenge",

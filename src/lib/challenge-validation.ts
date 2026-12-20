@@ -8,6 +8,7 @@ export const viewerSchema = z.object({
   name: z.string(),
   image: z.string().nullish(),
   role: z.enum(["user", "admin"]),
+  telegram: z.object({ id: z.string(), displayName: z.string().nullable() }).nullable().optional(),
 });
 
 export const challengeSchema = z.object({

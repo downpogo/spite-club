@@ -218,6 +218,76 @@ html,
   }
 }
 
+.account-menu:has(.telegram-action) {
+  width: calc(var(--club-space-2xl) * 3 + var(--club-gutter));
+  padding: var(--club-print-offset);
+}
+
+.telegram-icon {
+  flex: none;
+  width: var(--club-google-size);
+  height: var(--club-google-size);
+  mask: url("../../assets/telegram-monochrome.svg") center / contain no-repeat;
+  background: currentColor;
+}
+
+.telegram-status {
+  margin-inline-start: auto;
+  font-size: var(--club-small-size);
+  font-weight: var(--club-sub-weight);
+}
+
+.telegram-action:not([data-highlighted]) .telegram-status {
+  color: var(--club-success);
+}
+
+.telegram-dialog {
+  --club-dialog-width: var(--club-art-width);
+}
+
+.telegram-form {
+  display: grid;
+  gap: var(--club-space-md);
+  overflow-wrap: anywhere;
+}
+
+.telegram-heading,
+.telegram-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--comic-cuff);
+}
+
+.telegram-heading img {
+  width: var(--club-gap);
+  height: var(--club-gap);
+}
+
+.telegram-heading .dialog-close {
+  margin-inline-start: auto;
+  background: var(--club-panel);
+}
+
+.telegram-hint {
+  font-size: var(--club-small-size);
+  color: var(--club-muted);
+}
+
+.telegram-form [role="alert"] {
+  font-size: var(--club-small-size);
+  font-weight: var(--club-sub-weight);
+}
+
+.telegram-actions {
+  margin-top: var(--comic-dot);
+}
+
+.telegram-actions .club-button {
+  flex: 1;
+  min-width: 0;
+  padding-inline: var(--comic-cuff);
+}
+
 .club-content {
   width: min(100%, var(--club-content-width));
   margin-inline: auto;
@@ -1159,6 +1229,14 @@ body:has(.challenge-dialog[open], .attachment-viewer[open]) {
 }
 
 @media (width < 380px) {
+  .telegram-heading {
+    gap: var(--comic-dot);
+  }
+
+  .telegram-heading h1 {
+    font-size: var(--club-card-title-size);
+  }
+
   .challenge-form {
     padding: var(--club-space-md);
   }
