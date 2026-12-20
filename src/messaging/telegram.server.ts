@@ -2,8 +2,8 @@ import { z } from "zod";
 import { claimLink, disconnectLink, getLinkBySender } from "./links";
 import {
   handleCancelCommand,
-  handleCheckInCallback,
-  handleCheckInCommand,
+  handleChallengeCallback,
+  handleChallengeCommand,
   handleMediaMessage,
   handleOtherMessage,
   type FlowResult,
@@ -103,7 +103,8 @@ async function replyFor(env: TelegramEnv, message: TelegramMessage): Promise<Flo
           : "This link is unavailable. Check your Telegram connection in the Spite Club account menu.",
       });
     }
-    if (name === "checkin") return handleCheckInCommand(env, message);
+    if (name === "checkin" || name === "leaderboard")
+      return handleChallengeCommand(env, message, name);
     if (name === "cancel") return handleCancelCommand(env, message);
   }
 
@@ -127,7 +128,7 @@ export async function handleTelegramWebhook(request: Request, env: TelegramEnv) 
     const flow =
       "message" in update.data
         ? await replyFor(env, update.data.message)
-        : await handleCheckInCallback(env, update.data.callback_query);
+        : await handleChallengeCallback(env, update.data.callback_query);
     return new Response(null, { status: flow?.retryable ? 503 : 204 });
   } catch {
     // Telegram can redeliver this update. Never log a token-bearing request URL.

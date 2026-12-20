@@ -402,22 +402,24 @@ await test("rejects an album with one reply and no Check-in", async (t) => {
   assert.equal(checkInCount(db), 0);
 });
 
-await test("/checkin explains linking, empty lists, upcoming Challenges, and ended Challenges", async (t) => {
+await test("Challenge commands explain linking, empty lists, upcoming Challenges, and ended Challenges", async (t) => {
   const { db, api, send } = setup(t);
 
-  await send(textUpdate("/checkin"));
-  assert.match(api.messages.at(-1).text, /Connect Telegram first/);
-  assert.equal(interactionCount(db), 0);
+  async function expectBoth(pattern) {
+    for (const command of ["/checkin", "/leaderboard"]) {
+      assert.equal((await send(textUpdate(command))).status, 204);
+      assert.match(api.messages.at(-1).text, pattern);
+      assert.equal(interactionCount(db), 0);
+    }
+  }
 
+  await expectBoth(/Connect Telegram first/);
   await link(db);
-  await send(textUpdate("/checkin"));
-  assert.match(api.messages.at(-1).text, /You have not joined any Challenges/);
-  assert.match(api.messages.at(-1).text, /https:\/\/spite\.example\/challenges/);
+  await expectBoth(/You have not joined any Challenges.*https:\/\/spite\.example\/challenges/);
 
   const upcoming = addChallenge(db, { name: "Yoga", startDate: shiftDate(day(), 2) });
   join(db, upcoming, "alex");
-  await send(textUpdate("/checkin"));
-  assert.match(api.messages.at(-1).text, /Yoga starts on/);
+  await expectBoth(/Yoga starts on/);
 
   db.sqlite.prepare("DELETE FROM challenge WHERE id = ?").run(upcoming);
   const ended = addChallenge(db, {
@@ -426,9 +428,7 @@ await test("/checkin explains linking, empty lists, upcoming Challenges, and end
     durationDays: 5,
   });
   join(db, ended, "alex");
-  await send(textUpdate("/checkin"));
-  assert.match(api.messages.at(-1).text, /Run ended on/);
-  assert.equal(interactionCount(db), 0);
+  await expectBoth(/Run ended on/);
   assert.equal(checkInCount(db), 0);
 });
 
@@ -500,6 +500,144 @@ await test("Check-in success renders the Challenge leaderboard as a Markdown tab
       `\\n\\n\\[View Challenge\\]\\(https://spite\\.example/challenges/${challengeId}\\)$`,
     ),
   );
+
+  await send(textUpdate("/leaderboard@SpiteClubTestBot"));
+  assert.equal(
+    api.messages.at(-1).rich_message.markdown,
+    markdown.replace(/^Checked in for Walking .+/, "Leaderboard for Walking"),
+  );
+  assert.equal(checkInCount(db), 3);
+  assert.equal(interactionCount(db), 0);
+});
+
+await test("/leaderboard shows all active joined Challenges and edits the picker with current scores", async (t) => {
+  const { db, api, send } = setup(t);
+  await link(db);
+  join(db, addChallenge(db, { name: "Reading" }));
+  join(db, addChallenge(db, { name: "Yoga", startDate: shiftDate(day(), 2) }));
+  join(db, addChallenge(db, { name: "Run", startDate: shiftDate(day(), -20) }));
+  join(db, addChallenge(db, { name: "Swimming" }), "sam");
+  const walking = addChallenge(db, { name: "Walking", attachmentRequired: true });
+  addCheckInRow(db, join(db, walking));
+  const sam = join(db, walking, "sam");
+
+  await send(textUpdate("/leaderboard"));
+  const picker = api.messages.at(-1);
+  assert.equal(picker.text, "Which Challenge leaderboard do you want to view?");
+  const rows = picker.reply_markup.inline_keyboard;
+  assert.deepEqual(
+    rows.map(([button]) => button.text),
+    ["Reading", "Walking", "Cancel"],
+  );
+  const pick = rows[1][0].callback_data;
+  addCheckInRow(db, sam);
+  assert.equal((await send(callbackUpdate(pick, { messageId: 501 }))).status, 204);
+  const edit = api.edits.at(-1);
+  assert.equal(edit.message_id, 501);
+  assert.deepEqual(edit.reply_markup.inline_keyboard, []);
+  assert.equal(
+    edit.rich_message.markdown,
+    [
+      "Leaderboard for Walking",
+      "",
+      "| Rank | Participant | Check-ins |",
+      "| ---: | :--- | ---: |",
+      "| 1 | alex | 1 |",
+      "| 1 | sam | 1 |",
+      "",
+      `[View Challenge](https://spite.example/challenges/${walking})`,
+    ].join("\n"),
+  );
+  assert.equal(interactionCount(db), 0);
+  await send(callbackUpdate(pick));
+  assert.equal(api.callbacks.at(-1).text, "That selection was already used.");
+  assert.equal(api.edits.length, 1);
+  assert.equal(checkInCount(db), 2);
+});
+
+await test("/leaderboard shows zero scores and never starts a Check-in", async (t) => {
+  const { db, api, send } = setup(t);
+  await link(db);
+  join(db, addChallenge(db, { name: "Walk | Run", attachmentRequired: true }));
+  await send(textUpdate("/leaderboard"));
+  const markdown = api.messages.at(-1).rich_message.markdown;
+  assert.ok(markdown.startsWith("Leaderboard for Walk \\| Run\n\n"));
+  assert.ok(markdown.includes("| 1 | alex | 0 |"));
+  assert.equal(interactionCount(db), 0);
+  assert.equal(checkInCount(db), 0);
+});
+
+await test("a leaderboard pick for a due Challenge uses the shared picker without starting a Check-in", async (t) => {
+  const { db, api, send } = setup(t);
+  await link(db);
+  join(db, addChallenge(db));
+  join(db, addChallenge(db, { name: "Reading" }));
+
+  await send(textUpdate("/leaderboard"));
+  const picker = db.sqlite.prepare("SELECT id, state FROM messaging_interaction").get();
+  assert.equal(picker.state, "awaiting_challenge");
+  assert.match(picker.id, /^lb-/);
+  const pick = api.messages.at(-1).reply_markup.inline_keyboard[0][0].callback_data;
+  assert.equal((await send(callbackUpdate(pick))).status, 204);
+  assert.match(api.edits.at(-1).rich_message.markdown, /^Leaderboard for Walking/);
+  assert.equal(interactionCount(db), 0);
+  assert.equal(checkInCount(db), 0);
+});
+
+await test("leaderboard and Check-in pickers protect pending requests and support cancellation", async (t) => {
+  const { db, api, send } = setup(t);
+  await link(db);
+  join(db, addChallenge(db));
+  join(db, addChallenge(db, { name: "Reading" }));
+  await send(textUpdate("/leaderboard"));
+  const rows = api.messages.at(-1).reply_markup.inline_keyboard;
+  const id = rows[0][0].callback_data.split(":")[1];
+  await send(callbackUpdate(`skip:${id}`));
+  assert.equal(api.callbacks.at(-1).text, "That selection is not valid.");
+  await send(photoUpdate());
+  assert.equal(api.messages.at(-1).text, "Finish choosing a Challenge or send /cancel.");
+  assert.equal(api.downloads.length, 0);
+  await send(textUpdate("/checkin"));
+  assert.equal(api.messages.at(-1).text, "Finish choosing a Challenge or send /cancel.");
+  await send(callbackUpdate(rows.at(-1)[0].callback_data));
+  assert.equal(api.edits.at(-1).text, "Cancelled.");
+  assert.equal(interactionCount(db), 0);
+
+  await send(textUpdate("/leaderboard"));
+  await send(textUpdate("/cancel"));
+  assert.equal(api.messages.at(-1).text, "Cancelled.");
+  assert.equal(interactionCount(db), 0);
+  await send(textUpdate("/checkin"));
+  const pick = api.messages.at(-1).reply_markup.inline_keyboard[0][0].callback_data;
+  await send(textUpdate("/leaderboard"));
+  assert.equal(api.messages.at(-1).text, "Finish choosing a Challenge or send /cancel.");
+  await send(callbackUpdate(pick));
+  assert.match(api.edits.at(-1).text, /Walking: send a photo/);
+  assert.equal(checkInCount(db), 0);
+});
+
+await test("leaderboard taps recheck membership and direct expired selections to /leaderboard", async (t) => {
+  const { db, api, send } = setup(t);
+  await link(db);
+  const participant = join(db, addChallenge(db));
+  join(db, addChallenge(db, { name: "Reading" }));
+  api.fail("sendMessage", 429);
+  const update = textUpdate("/leaderboard");
+  assert.equal((await send(update)).status, 503);
+  assert.equal(interactionCount(db), 0);
+  assert.equal((await send(update)).status, 204);
+  const expired = api.messages.at(-1).reply_markup.inline_keyboard[0][0].callback_data;
+  db.sqlite.exec("UPDATE messaging_interaction SET created_at = 1, expires_at = 2");
+  await send(callbackUpdate(expired));
+  assert.equal(api.edits.at(-1).text, "That request expired. Send /leaderboard to start again.");
+
+  await send(textUpdate("/leaderboard"));
+  const pick = api.messages.at(-1).reply_markup.inline_keyboard[0][0].callback_data;
+  db.sqlite.prepare("DELETE FROM participant WHERE id = ?").run(participant);
+  await send(callbackUpdate(pick));
+  assert.equal(api.edits.at(-1).text, "That Challenge is no longer available.");
+  assert.equal(interactionCount(db), 0);
+  assert.equal(checkInCount(db), 0);
 });
 
 await test("/checkin with a required Challenge waits for a photo and recovers from R2 failures", async (t) => {
@@ -924,7 +1062,7 @@ await test("expired interactions reject callbacks and clean up", async (t) => {
   assert.equal(api.edits.at(-1).text, "That Check-in expired. Send /checkin to start again.");
 
   await send(textUpdate("/cancel"));
-  assert.equal(api.messages.at(-1).text, "No unfinished Check-in to cancel.");
+  assert.equal(api.messages.at(-1).text, "Nothing to cancel.");
 });
 
 await test("Telegram 429 returns 503 and a retry does not duplicate the Check-in", async (t) => {

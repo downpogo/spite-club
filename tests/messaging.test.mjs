@@ -196,6 +196,7 @@ await test("private help lists the menu, explains linking and never discloses a 
   await send("/help@spiteclubTESTbot");
   const help = messages[0].text;
   assert.match(help, /Connect Telegram/);
+  assert.match(help, /\/leaderboard — View a Challenge leaderboard/);
   assert.match(help, /5 minutes/);
   assert.ok(help.includes("https://spite.example"));
   assert.ok(!help.includes("/challenges"));

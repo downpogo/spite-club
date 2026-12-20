@@ -40,7 +40,7 @@ export type CheckInMembership = {
   checkedIn: boolean;
 };
 
-export type CheckInTarget =
+export type ChallengeTarget =
   | { kind: "none" }
   | { kind: "all_done"; challenges: CheckInChallenge[] }
   | { kind: "auto"; challenge: CheckInChallenge }
@@ -48,10 +48,11 @@ export type CheckInTarget =
   | { kind: "not_started"; challenges: CheckInChallenge[] }
   | { kind: "ended"; challenges: CheckInChallenge[] };
 
-export function chooseCheckInTarget(
+export function chooseChallengeTarget(
   memberships: readonly CheckInMembership[],
   challengeDate: string,
-): CheckInTarget {
+  command: "checkin" | "leaderboard",
+): ChallengeTarget {
   const active: CheckInMembership[] = [];
   const upcoming: CheckInChallenge[] = [];
   const ended: CheckInChallenge[] = [];
@@ -77,19 +78,18 @@ export function chooseCheckInTarget(
     return { kind: "ended", challenges: ended };
   }
 
-  // Exactly one active Challenge selects itself, even when it is already done.
-  // Several active Challenges always show the picker so a repeated photo never
-  // moves to another Challenge.
-  if (active.length === 1) {
-    const [only] = active;
-    return only.checkedIn
-      ? { kind: "all_done", challenges: [only.challenge] }
-      : { kind: "auto", challenge: only.challenge };
-  }
-
-  const due = active.filter((membership) => !membership.checkedIn);
-  if (due.length === 0) {
+  const eligible = command === "leaderboard" ? active : active.filter((item) => !item.checkedIn);
+  if (eligible.length === 0) {
     return { kind: "all_done", challenges: active.map((membership) => membership.challenge) };
   }
-  return { kind: "choose", challenges: due.map((membership) => membership.challenge) };
+  // Count all active Challenges so a repeated photo never moves to another Challenge.
+  if (active.length === 1) return { kind: "auto", challenge: active[0].challenge };
+  return { kind: "choose", challenges: eligible.map((item) => item.challenge) };
+}
+
+export function chooseCheckInTarget(
+  memberships: readonly CheckInMembership[],
+  challengeDate: string,
+) {
+  return chooseChallengeTarget(memberships, challengeDate, "checkin");
 }
