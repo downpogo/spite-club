@@ -58,17 +58,20 @@ Telegram sends HTTPS requests through [webhooks](https://core.telegram.org/bots/
 
 ```mermaid
 flowchart LR
-  Web[Website Worker + Better Auth] --> Core[Shared Check-in code]
-  Telegram -->|HTTPS| Bot[Messaging Worker: fetch]
+  subgraph Worker[Spite Club Worker]
+    Web[Website + Better Auth] --> Core[Shared Check-in code]
+    Bot[POST /api/telegram]
+    Consumer[Queue handler] --> Core
+  end
+  Telegram -->|HTTPS| Bot
   Bot <-->|Links and choices| D1
-  Bot -->|Job ID| Queue[Cloudflare Queues] --> Consumer[Messaging Worker: queue]
+  Bot -->|Job ID| Queue[Cloudflare Queues] --> Consumer
   Consumer <-->|Photos and replies| Telegram
-  Consumer --> Core
   Core --> D1
   Core --> R2[Private R2 bucket]
 ```
 
-Add one messaging Worker and one work queue to the [Alchemy stack](../../alchemy.run.ts). Cloudflare supports [both handlers on one Worker](https://developers.cloudflare.com/queues/configuration/javascript-apis/). This keeps Telegram secrets and queue handling out of TanStack Start. Both Workers share the existing database, private bucket and server code. The messaging Worker therefore has database access, including auth tables. Keep it small and exclude web sign-in secrets.
+The [Alchemy stack](../../alchemy.run.ts) runs one Worker. The [Telegram route](../../src/routes/api/telegram.ts) passes requests to a [server-only handler](../../src/messaging/telegram.server.ts). The Worker holds both web and bot secrets. The handler verifies the Telegram secret independently of web sessions. Add one work queue for Check-ins later. Cloudflare supports [both handlers on one Worker](https://developers.cloudflare.com/queues/configuration/javascript-apis/).
 
 ### Workers Free budget
 
@@ -124,7 +127,7 @@ Keep the [existing server check](../../src/lib/challenges.functions.ts#L331-L333
 
 1. Review the Doop account flow. Implement linking, verification and disconnect with the two account tables and Telegram webhook. Test expired, forwarded and replayed links.
 2. Extract the rules and storage logic from [`createCheckIn`](../../src/lib/challenges.functions.ts). Keep web session lookup and base64 decoding in the web path. Test existing behavior, including [Attachment visibility](../../src/routes/attachments/$.ts), required photos, duplicates and IST dates. Query the exact target date for delayed jobs.
-3. Extend the messaging Worker with a queue, pending choices and event/job records. Before enabling automatic Check-ins, explain who can see each photo and Note. Verify that an optional Check-in succeeds without an image or R2 write. Test a missing required photo before and after enqueue: expect a clear reply, zero Check-ins and zero Check-in retries. Send a valid photo and verify one success. Test stale buttons, concurrent web Check-ins, unlink during processing, failed downloads and repeated delivery.
+3. Extend the website Worker with a queue, pending choices and event/job records. Before enabling automatic Check-ins, explain who can see each photo and Note. Verify that an optional Check-in succeeds without an image or R2 write. Test a missing required photo before and after enqueue: expect a clear reply, zero Check-ins and zero Check-in retries. Send a valid photo and verify one success. Test stale buttons, concurrent web Check-ins, unlink during processing, failed downloads and repeated delivery.
 4. Pilot with the requester. Check that each success appears once in history and standings after refresh. Verify that other Challenges cannot access the image. Track completion time, abandoned choices and failures. Allow disabling Telegram independently of web Check-ins.
 
 See [Telegram and Cloudflare research](../research/telegram-check-ins.md) for platform constraints. The suggested timeouts, private-chat scope and automatic selection rule are product choices for review.

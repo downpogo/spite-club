@@ -16,10 +16,10 @@ Use **Account menu → Connect Telegram**. Open the bot and tap **Start**. Enter
 1. Create a bot through [BotFather](https://t.me/BotFather) with `/newbot`. Use separate bots for test and production.
 2. Set `TELEGRAM_BOT_USERNAME` without `@` and `TELEGRAM_BOT_TOKEN` in `.env`. Leave the username empty to disable the integration.
 3. Run `pnpm telegram:setup` with Node 24 to generate `MESSAGING_LINK_SECRET` and `TELEGRAM_WEBHOOK_SECRET`. Keep these values private and stable per stage.
-4. Deploy the Alchemy stack to the intended stage. The website and messaging Worker share that stage’s D1 database. The messaging Worker has its own `messagingUrl`.
-5. Run `pnpm telegram:setup https://<messaging-worker-host>` with that stage’s `.env`. The script verifies bot ownership and registers `/telegram`. It refuses to replace another webhook.
+4. Deploy the Alchemy stack to the intended stage. Copy the website `url` from the deployment output.
+5. Run `pnpm telegram:setup https://<website-host>` with that stage’s `.env`. The script checks the bot username and registers `/api/telegram` on the website Worker. It refuses to replace another webhook.
 
-For development, `pnpm dev` serves the app on port 1337 and the optional messaging Worker on 1338. Telegram needs public HTTPS to reach the Worker. Run `pnpm test:messaging` for offline tests with SQLite and simulated updates.
+For development, `pnpm dev` serves the app and webhook on port 1337. Telegram needs public HTTPS to reach the Worker. Run `pnpm test:messaging` for offline tests with SQLite and simulated updates.
 
 ## Screenshots
 

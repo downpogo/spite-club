@@ -46,7 +46,7 @@ if (!url) {
     endpoint.username ||
     endpoint.password
   ) {
-    throw new Error("Supply the HTTPS messagingUrl from the deployment output.");
+    throw new Error("Supply the HTTPS website URL from the deployment output.");
   }
   const secret = process.env.TELEGRAM_WEBHOOK_SECRET;
   if (!token || !username || !secret || secret.length < 32)
@@ -54,7 +54,7 @@ if (!url) {
   const bot = await telegram("getMe", {});
   if (bot.username.toLowerCase() !== username.toLowerCase())
     throw new Error("The bot token and username do not match.");
-  endpoint.pathname = "/telegram";
+  endpoint.pathname = "/api/telegram";
   const existing = await telegram("getWebhookInfo", {});
   if (existing.url && existing.url !== endpoint.href) {
     throw new Error(

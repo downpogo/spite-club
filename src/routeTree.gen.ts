@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ApiTelegramRouteImport } from './routes/api/telegram'
 import { Route as AttachmentsSplatRouteImport } from './routes/attachments/$'
 import { Route as ChallengesIndexRouteImport } from './routes/challenges/index'
 import { Route as ChallengesChallengeIdRouteImport } from './routes/challenges/$challengeId'
@@ -18,6 +19,11 @@ import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTelegramRoute = ApiTelegramRouteImport.update({
+  id: '/api/telegram',
+  path: '/api/telegram',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AttachmentsSplatRoute = AttachmentsSplatRouteImport.update({
@@ -43,6 +49,7 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/api/telegram': typeof ApiTelegramRoute
   '/attachments/$': typeof AttachmentsSplatRoute
   '/challenges/$challengeId': typeof ChallengesChallengeIdRoute
   '/challenges/': typeof ChallengesIndexRoute
@@ -50,6 +57,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/api/telegram': typeof ApiTelegramRoute
   '/attachments/$': typeof AttachmentsSplatRoute
   '/challenges/$challengeId': typeof ChallengesChallengeIdRoute
   '/challenges': typeof ChallengesIndexRoute
@@ -58,6 +66,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/api/telegram': typeof ApiTelegramRoute
   '/attachments/$': typeof AttachmentsSplatRoute
   '/challenges/$challengeId': typeof ChallengesChallengeIdRoute
   '/challenges/': typeof ChallengesIndexRoute
@@ -67,6 +76,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/api/telegram'
     | '/attachments/$'
     | '/challenges/$challengeId'
     | '/challenges/'
@@ -74,6 +84,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/api/telegram'
     | '/attachments/$'
     | '/challenges/$challengeId'
     | '/challenges'
@@ -81,6 +92,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/api/telegram'
     | '/attachments/$'
     | '/challenges/$challengeId'
     | '/challenges/'
@@ -89,6 +101,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ApiTelegramRoute: typeof ApiTelegramRoute
   AttachmentsSplatRoute: typeof AttachmentsSplatRoute
   ChallengesChallengeIdRoute: typeof ChallengesChallengeIdRoute
   ChallengesIndexRoute: typeof ChallengesIndexRoute
@@ -102,6 +115,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/telegram': {
+      id: '/api/telegram'
+      path: '/api/telegram'
+      fullPath: '/api/telegram'
+      preLoaderRoute: typeof ApiTelegramRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/attachments/$': {
@@ -137,6 +157,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ApiTelegramRoute: ApiTelegramRoute,
   AttachmentsSplatRoute: AttachmentsSplatRoute,
   ChallengesChallengeIdRoute: ChallengesChallengeIdRoute,
   ChallengesIndexRoute: ChallengesIndexRoute,

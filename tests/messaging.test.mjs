@@ -12,8 +12,8 @@ import {
 } from "../src/messaging/links.ts";
 
 const {
-  module: { default: worker },
-} = await runnerImport("./src/messaging/worker.ts", { configFile: false });
+  module: { handleTelegramWebhook },
+} = await runnerImport("./src/messaging/telegram.server.ts", { configFile: false });
 const provider = "telegram";
 const alex = { provider, userId: "alex" };
 const sam = { provider, userId: "sam" };
@@ -122,10 +122,21 @@ await test("a provider identity cannot transfer between Users, including racing 
   assert.equal((await confirmLink(db, secret, other, r.id, code)).status, "linked");
 });
 
+const endpoint = "https://spite.example/api/telegram";
+
+await test("the webhook rejects missing credentials and respects disabled linking", async () => {
+  const request = new Request(endpoint, { method: "POST" });
+  const env = { TELEGRAM_BOT_USERNAME: "SpiteClubTestBot", TELEGRAM_WEBHOOK_SECRET: secret };
+  assert.equal((await handleTelegramWebhook(request, env)).status, 403);
+  const disabled = { ...env, TELEGRAM_BOT_USERNAME: "" };
+  assert.equal((await handleTelegramWebhook(request, disabled)).status, 404);
+});
+
 await test("Telegram ignores groups, verifies the webhook, delivers a code and supports /unlink", async (t) => {
   const db = database(t);
   const env = {
     DB: db,
+    TELEGRAM_BOT_USERNAME: "SpiteClubTestBot",
     TELEGRAM_WEBHOOK_SECRET: crypto.randomUUID(),
     TELEGRAM_BOT_TOKEN: "test",
     MESSAGING_LINK_SECRET: secret,
@@ -136,8 +147,8 @@ await test("Telegram ignores groups, verifies the webhook, delivers a code and s
     return Response.json({ ok: true });
   });
   const send = (text, type = "private", header = env.TELEGRAM_WEBHOOK_SECRET) =>
-    worker.fetch(
-      new Request("https://worker.example/telegram", {
+    handleTelegramWebhook(
+      new Request(endpoint, {
         method: "POST",
         headers: { "X-Telegram-Bot-Api-Secret-Token": header },
         body: JSON.stringify({
