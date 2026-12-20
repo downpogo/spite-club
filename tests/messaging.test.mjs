@@ -38,10 +38,14 @@ function database(t) {
     sqlite,
     prepare(sql) {
       const stmt = sqlite.prepare(sql);
+      const rawStmt = sqlite.prepare(sql);
+      rawStmt.setReturnArrays(true);
       return {
         bind(...args) {
           return {
-            first: () => stmt.get(...args) ?? null,
+            first: async () => stmt.get(...args) ?? null,
+            all: async () => ({ results: stmt.all(...args) }),
+            raw: async () => rawStmt.all(...args),
             run() {
               const results = stmt.all(...args);
               return { results, meta: sqlite.prepare("SELECT changes() AS changes").get() };
@@ -231,11 +235,13 @@ function botApi(t, overrides = {}) {
   const calls = [];
   let commands = [];
   let webhook = endpoint;
+  let allowedUpdates = ["message", "callback_query"];
   const methods = {
     getMe: () => ({ username: menu.username }),
-    getWebhookInfo: () => ({ url: webhook }),
+    getWebhookInfo: () => ({ url: webhook, allowed_updates: allowedUpdates }),
     setWebhook: (data) => {
       webhook = data.url;
+      if (data.allowed_updates) allowedUpdates = data.allowed_updates;
       return true;
     },
     getMyCommands: () => commands,
@@ -257,6 +263,9 @@ function botApi(t, overrides = {}) {
 await test("setup registers the webhook and verifies the private menu; deploy skips unchanged commands", async (t) => {
   const calls = botApi(t);
   await configureTelegram(menu, "test", secret);
+  const setWebhook = calls.find((call) => call.method === "setWebhook");
+  assert.deepEqual(setWebhook.data.allowed_updates, ["message", "callback_query"]);
+  assert.equal(setWebhook.data.secret_token, secret);
   const writes = calls.filter((c) => c.method === "setMyCommands");
   assert.equal(writes.length, 1);
   assert.deepEqual(writes[0].data, {
@@ -307,6 +316,39 @@ await test("a deployment waits for explicit webhook setup", async (t) => {
     calls.map((c) => c.method),
     ["getMe", "getWebhookInfo"],
   );
+});
+
+await test("deployment adds callback_query to the existing webhook without moving it", async (t) => {
+  const calls = [];
+  let allowedUpdates = ["message"];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    const method = new URL(url).pathname.split("/").at(-1);
+    const data = JSON.parse(options.body);
+    calls.push({ method, data });
+    if (method === "getMe") return Response.json({ ok: true, result: { username: menu.username } });
+    if (method === "getWebhookInfo") {
+      return Response.json({
+        ok: true,
+        result: { url: endpoint, allowed_updates: allowedUpdates },
+      });
+    }
+    if (method === "setWebhook") {
+      allowedUpdates = data.allowed_updates;
+      return Response.json({ ok: true, result: true });
+    }
+    if (method === "getMyCommands") {
+      return Response.json({ ok: true, result: telegramCommands });
+    }
+    if (method === "setMyCommands") return Response.json({ ok: true, result: true });
+    throw new Error(method);
+  });
+  assert.equal(await configureTelegram(menu, "test"), "Commands already in sync");
+  const setWebhook = calls.find((call) => call.method === "setWebhook");
+  assert.ok(setWebhook);
+  assert.equal(setWebhook.data.url, endpoint);
+  assert.deepEqual(setWebhook.data.allowed_updates, ["message", "callback_query"]);
+  assert.equal("secret_token" in setWebhook.data, false);
+  assert.ok(!calls.some((call) => call.method === "setMyCommands"));
 });
 
 await test("menu sync fails if Telegram returns the wrong command order after updating", async (t) => {

@@ -4,6 +4,7 @@ const encoder = new TextEncoder();
 
 type Identity = { provider: string; userId: string };
 export type MessagingLink = { id: string; displayName: string | null };
+export type SenderLink = { id: string; userId: string; displayName: string | null };
 
 async function tokenHash(token: string) {
   const digest = await crypto.subtle.digest("SHA-256", encoder.encode(token));
@@ -33,6 +34,14 @@ export function getLink(db: D1Database, { userId, provider }: Identity) {
     WHERE user_id = ? AND provider = ?`)
     .bind(userId, provider)
     .first<MessagingLink>();
+}
+
+export function getLinkBySender(db: D1Database, provider: string, externalUserId: string) {
+  return db
+    .prepare(`SELECT id, user_id AS userId, external_display_name AS displayName
+    FROM messaging_link WHERE provider = ? AND external_user_id = ?`)
+    .bind(provider, externalUserId)
+    .first<SenderLink>();
 }
 
 export async function beginLink(db: D1Database, { userId, provider }: Identity) {
@@ -139,7 +148,11 @@ export async function confirmLink(
 }
 
 export async function disconnectLink(db: D1Database, { userId, provider }: Identity, id: string) {
-  const [, result] = await db.batch([
+  const [, , result] = await db.batch([
+    db
+      .prepare(`DELETE FROM messaging_interaction WHERE link_id = ? AND
+      EXISTS (SELECT 1 FROM messaging_link WHERE id = ? AND user_id = ? AND provider = ?)`)
+      .bind(id, id, userId, provider),
     db
       .prepare(`DELETE FROM messaging_link_request WHERE provider = ? AND
       EXISTS (SELECT 1 FROM messaging_link AS link WHERE link.user_id = ? AND link.provider = ? AND link.id = ?

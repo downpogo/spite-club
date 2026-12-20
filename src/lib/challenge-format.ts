@@ -30,6 +30,24 @@ export function getCurrentChallengeDate(now: Date): string {
   return new Date(now.getTime() + istOffsetMilliseconds).toISOString().slice(0, 10);
 }
 
+export function getChallengeDateMidnight(challengeDate: string): Date {
+  return new Date(Date.parse(`${challengeDate}T00:00:00+05:30`) + millisecondsPerDay);
+}
+
+export function getNextIstMidnight(now: Date): Date {
+  return getChallengeDateMidnight(getCurrentChallengeDate(now));
+}
+
+const dayFormat = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+
+export function formatChallengeDay(challengeDate: string): string {
+  return dayFormat.format(asUtcDate(challengeDate));
+}
+
 export function getChallengeDayStateForDate(
   startDate: string,
   durationDays: number,

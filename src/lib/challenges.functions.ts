@@ -12,12 +12,9 @@ import {
   getCurrentChallengeDate,
   getElapsedChallengeDays,
 } from "@/lib/challenge-format";
-import {
-  CHECK_IN_ATTACHMENT_MAX_BYTES,
-  CHECK_IN_IMAGE_SIZE_MESSAGE,
-  CHECK_IN_IMAGE_TYPE_MESSAGE,
-  detectCheckInImage,
-} from "@/lib/check-in-image";
+import { recordCheckIn } from "@/lib/check-in.server";
+import { CHECK_IN_IMAGE_SIZE_MESSAGE, CHECK_IN_IMAGE_TYPE_MESSAGE } from "@/lib/check-in-image";
+import type { CheckInErrorCode } from "@/lib/check-in-rules";
 import {
   challengeCardSchema,
   challengeIdSchema,
@@ -295,106 +292,50 @@ export const joinChallenge = createServerFn({ method: "POST" })
     return joinChallengeResponseSchema.parse({ challengeId, isJoined: true });
   });
 
+const checkInErrorMessages: Record<CheckInErrorCode, string> = {
+  not_joined: "Join this Challenge to check in.",
+  before_start: "This Challenge has not started yet.",
+  after_end: "This Challenge has ended.",
+  already_checked_in: "You already checked in today.",
+  attachment_required: "Add an attachment to check in.",
+  note_too_long: "Note must be 1,000 characters or fewer.",
+  image_too_large: CHECK_IN_IMAGE_SIZE_MESSAGE,
+  invalid_image: CHECK_IN_IMAGE_TYPE_MESSAGE,
+  storage_failed: "We could not upload your attachment. Please try again.",
+  save_failed: "We could not save your Check-in. Please try again.",
+};
+
+function decodeAttachment(attachment: string): Uint8Array {
+  try {
+    const binary = atob(attachment);
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index++) {
+      bytes[index] = binary.charCodeAt(index);
+    }
+    return bytes;
+  } catch {
+    throw new Error("The attachment could not be read. Please choose it again.");
+  }
+}
+
 export const createCheckIn = createServerFn({ method: "POST" })
   .validator(createCheckInInputSchema)
   .handler(async ({ data }) => {
     const viewer = await requireUser();
-    const db = getDb();
-    const [membership] = await db
-      .select({ challenge, participantId: participant.id })
-      .from(participant)
-      .innerJoin(challenge, eq(challenge.id, participant.challengeId))
-      .where(and(eq(participant.challengeId, data.challengeId), eq(participant.userId, viewer.id)))
-      .limit(1);
+    const outcome = await recordCheckIn(env.DB, env.ATTACHMENTS, {
+      userId: viewer.id,
+      challengeId: data.challengeId,
+      note: data.note,
+      image: data.attachment ? decodeAttachment(data.attachment) : null,
+      now: new Date(),
+    });
 
-    if (!membership) {
-      throw new Error("Join this Challenge to check in.");
-    }
-
-    const now = new Date();
-    const challengeDate = getCurrentChallengeDate(now);
-    const dayState = getChallengeDayState(
-      membership.challenge.startDate,
-      membership.challenge.durationDays,
-      now,
-    );
-    if (dayState === "before_start") {
-      throw new Error("This Challenge has not started yet.");
-    }
-    if (dayState === "after_end") {
-      throw new Error("This Challenge has ended.");
-    }
-
-    const [existing] = await db
-      .select({ challengeDate: checkIn.challengeDate })
-      .from(checkIn)
-      .where(eq(checkIn.participantId, membership.participantId))
-      .orderBy(desc(checkIn.challengeDate))
-      .limit(1);
-    if (existing?.challengeDate === challengeDate) {
-      throw new Error("You already checked in today.");
-    }
-    if (membership.challenge.attachmentRequired && !data.attachment) {
-      throw new Error("Add an attachment to check in.");
-    }
-
-    const checkInId = crypto.randomUUID();
-    let attachmentKey: string | null = null;
-    if (data.attachment) {
-      let bytes: Uint8Array;
-      try {
-        const binary = atob(data.attachment);
-        bytes = new Uint8Array(binary.length);
-        for (let index = 0; index < binary.length; index++) {
-          bytes[index] = binary.charCodeAt(index);
-        }
-      } catch {
-        throw new Error("The attachment could not be read. Please choose it again.");
-      }
-
-      if (bytes.length > CHECK_IN_ATTACHMENT_MAX_BYTES) {
-        throw new Error(CHECK_IN_IMAGE_SIZE_MESSAGE);
-      }
-      const image = detectCheckInImage(bytes);
-      if (!image) {
-        throw new Error(CHECK_IN_IMAGE_TYPE_MESSAGE);
-      }
-
-      attachmentKey = `challenge/${data.challengeId}/${checkInId}.${image.extension}`;
-      try {
-        await env.ATTACHMENTS.put(attachmentKey, bytes, {
-          httpMetadata: { contentType: image.contentType },
-        });
-      } catch {
-        throw new Error("We could not upload your attachment. Please try again.");
-      }
-    }
-
-    let created: typeof checkIn.$inferSelect;
-    try {
-      [created] = await db
-        .insert(checkIn)
-        .values({
-          id: checkInId,
-          participantId: membership.participantId,
-          note: data.note,
-          attachmentKey,
-          challengeDate,
-          createdAt: now,
-        })
-        .returning();
-    } catch (error) {
-      if (attachmentKey) {
-        await env.ATTACHMENTS.delete(attachmentKey).catch(() => undefined);
-      }
-      if (String(error).includes("UNIQUE constraint failed")) {
-        throw new Error("You already checked in today.");
-      }
-      throw new Error("We could not save your Check-in. Please try again.");
+    if (!outcome.ok) {
+      throw new Error(checkInErrorMessages[outcome.code]);
     }
 
     return checkInResponseSchema.parse({
-      ...created,
+      ...outcome.checkIn,
       challengeId: data.challengeId,
     });
   });

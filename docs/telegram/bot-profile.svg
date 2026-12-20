@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     viewBox="0 0 640 640" width="640" height="640" stroke-linecap="round" stroke-linejoin="round">
+  <title>Spite Club — Telegram bot</title>
+  <desc>The Spite Club sprinter cat grins under a red headband against a yellow halftone burst.</desc>
+  <defs>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path fill="#FC503C" d="M6 2a4 4 0 1 1 0 8a4 4 0 1 1 0-8M18 14a4 4 0 1 1 0 8a4 4 0 1 1 0-8"/>
+    </pattern>
+    <radialGradient id="fade">
+      <stop offset=".52" stop-color="#FFF" stop-opacity="0"/>
+      <stop offset=".85" stop-color="#FFF" stop-opacity=".43"/>
+      <stop offset="1" stop-color="#FFF" stop-opacity=".65"/>
+    </radialGradient>
+    <mask id="edges"><rect width="640" height="640" fill="url(#fade)"/></mask>
+    <!-- Portrait adapted from src/assets/club-sprinter.svg. -->
+    <path id="ribbons" d="M211 71C182 24 153 68 125 33L130 52L116 56C147 83 169 44 212 76Z
+      M213 70C186 52 177 83 151 72L159 84L149 92C171 102 181 77 209 81Z"/>
+    <path id="head" d="M210 74C196 40 204 9 209 8Q219 7 254 38Q276 33 293 36Q331 4 342 9Q346 10 337 61C379 117 330 162 277 164Q220 166 206 115L196 113L203 101L194 95Z"/>
+    <path id="band" d="M209 56Q272 20 339 55Q346 62 349 79Q294 46 212 89Z"/>
+    <path id="knot" d="M211 62Q193 54 188 67Q180 88 205 91Q208 80 211 62Z"/>
+    <path id="whiskers" fill="none" d="M213 107L178 99M208 115L168 119M348 108L375 95M347 116L371 114"/>
+    <g id="outline">
+      <use xlink:href="#ribbons"/>
+      <use xlink:href="#head"/>
+      <use xlink:href="#band"/>
+      <use xlink:href="#knot"/>
+      <use xlink:href="#whiskers"/>
+    </g>
+  </defs>
+  <rect width="640" height="640" fill="#FFCE32"/>
+  <rect width="640" height="640" fill="url(#dots)" mask="url(#edges)"/>
+  <path fill="#FFF5DE" opacity=".78" d="M0 92L220 237L0 133ZM39 0L235 207L98 0Z
+    M285 0L340 200L320 0ZM356 0L357 130L372 0Z
+    M640 22L470 206L640 86ZM640 148L492 241L640 175Z
+    M640 514L465 409L640 579ZM640 608L536 518L640 640Z
+    M434 640L389 482L479 640ZM210 640L313 469L266 640Z
+    M0 575L242 424L0 640ZM0 498L170 430L0 530Z"/>
+  <g transform="translate(338 332) rotate(-5) scale(2.53) translate(-273 -86)">
+    <use xlink:href="#outline" transform="translate(1 5)" stroke="#FC503C" stroke-width="15" fill="#FC503C"/>
+    <path fill="#FFF5DE" d="M180 94L199 90L196 102L180 100Z"/>
+    <use xlink:href="#outline" stroke="#FFF5DE" stroke-width="15" fill="#FFF5DE"/>
+    <g stroke="#1B1720" stroke-width="6" fill="#FC503C">
+      <use xlink:href="#ribbons"/>
+      <use xlink:href="#head" fill="#1B1720"/>
+      <use xlink:href="#band"/>
+      <use xlink:href="#knot"/>
+    </g>
+    <path d="M216 25Q216 35 220 47L237 41ZM330 24L310 39L327 44Z" fill="#FC503C"/>
+    <path d="M218 61Q262 40 310 49Q266 45 218 66Z" fill="#FFF"/>
+    <path d="M248 75C245 120 279 117 299 94ZM305 94C316 109 341 115 337 75Z" fill="#FFF"/>
+    <path d="M275 85L274 96L280 94L277 104Q290 103 294 91ZM321 85L320 94L325 92L321 102Q333 103 333 80Z" fill="#1B1720"/>
+    <path d="M234 106Q275 137 333 110Q326 146 287 149Q250 151 234 106Z" fill="#FFF"/>
+    <path d="M247 114Q256 124 256 141M269 120L274 131M310 116L311 125" stroke="#1B1720" stroke-width="3.3" fill="none"/>
+    <path d="M294 108Q298 104 305 104Q317 103 315 107Q311 112 305 114Q298 114 294 108ZM213 92L228 87L221 93ZM214 101L224 100L221 105Z" fill="#FFF"/>
+    <use xlink:href="#whiskers" stroke="#1B1720" stroke-width="5"/>
+  </g>
+</svg>

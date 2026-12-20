@@ -5,6 +5,11 @@ export type TelegramMenu = {
 };
 
 const privateChats = { scope: { type: "all_private_chats" }, language_code: "" };
+const allowedUpdates = ["message", "callback_query"];
+
+function hasAllowedUpdates(current: string[] | undefined) {
+  return allowedUpdates.every((update) => current?.includes(update));
+}
 
 // Only explicit setup supplies a secret. Deployments must never move a webhook.
 export async function configureTelegram(
@@ -47,7 +52,7 @@ export async function configureTelegram(
   if (bot.username.toLowerCase() !== username.toLowerCase()) {
     throw new Error("The bot token and username do not match.");
   }
-  const webhook = () => telegram<{ url: string }>("getWebhookInfo");
+  const webhook = () => telegram<{ url: string; allowed_updates?: string[] }>("getWebhookInfo");
   const existing = await webhook();
   if (existing.url && existing.url !== endpoint.href) {
     throw new Error(
@@ -58,13 +63,32 @@ export async function configureTelegram(
     const registered = await telegram<boolean>("setWebhook", {
       url: endpoint.href,
       secret_token: webhookSecret,
-      allowed_updates: ["message"],
+      allowed_updates: allowedUpdates,
     });
-    if (registered !== true || (await webhook()).url !== endpoint.href) {
+    const confirmed = await webhook();
+    if (
+      registered !== true ||
+      confirmed.url !== endpoint.href ||
+      !hasAllowedUpdates(confirmed.allowed_updates)
+    ) {
       throw new Error("Telegram did not confirm the webhook.");
     }
   } else if (!existing.url) {
     return "Awaiting webhook setup";
+  } else if (!hasAllowedUpdates(existing.allowed_updates)) {
+    // The URL already matches this site. Add new update types without moving the webhook.
+    const updated = await telegram<boolean>("setWebhook", {
+      url: endpoint.href,
+      allowed_updates: allowedUpdates,
+    });
+    const confirmed = await webhook();
+    if (
+      updated !== true ||
+      confirmed.url !== endpoint.href ||
+      !hasAllowedUpdates(confirmed.allowed_updates)
+    ) {
+      throw new Error("Telegram did not confirm the webhook updates.");
+    }
   }
 
   async function menuMatches() {

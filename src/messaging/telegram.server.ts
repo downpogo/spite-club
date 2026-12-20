@@ -1,43 +1,44 @@
 import { z } from "zod";
-import { claimLink, disconnectLink } from "./links";
+import { claimLink, disconnectLink, getLinkBySender } from "./links";
+import {
+  handleCancelCommand,
+  handleCheckInCallback,
+  handleCheckInCommand,
+  handleMediaMessage,
+  handleOtherMessage,
+  type FlowResult,
+} from "./telegram-check-in";
+import { sendMessage, type TelegramReply } from "./telegram-api";
 import { telegramCommands } from "./telegram-commands";
-
-type Env = Pick<
-  Cloudflare.Env,
-  | "DB"
-  | "BETTER_AUTH_URL"
-  | "TELEGRAM_BOT_USERNAME"
-  | "TELEGRAM_BOT_TOKEN"
-  | "TELEGRAM_WEBHOOK_SECRET"
-  | "MESSAGING_LINK_SECRET"
->;
-
-const privateMessage = z.object({
-  message: z.object({
-    date: z.int().positive(),
-    chat: z.object({ type: z.literal("private"), id: z.int().positive() }),
-    from: z.object({
-      id: z.int().positive(),
-      is_bot: z.literal(false),
-      username: z.string().max(64).optional(),
-    }),
-    text: z.string().optional(),
-  }),
-});
+import type { TelegramEnv } from "./telegram-env";
+import { telegramUpdateSchema, type TelegramMessage } from "./telegram-updates";
 
 const commandList = telegramCommands
   .map(({ command, description }) => `/${command} — ${description}`)
   .join("\n");
 
-async function guidance(env: Env, senderId: string, showHelp: boolean) {
-  const linked = await env.DB.prepare(
-    "SELECT 1 FROM messaging_link WHERE provider = 'telegram' AND external_user_id = ?",
-  )
-    .bind(senderId)
-    .first();
+type ParsedCommand = { name: string; argument?: string } | "ignore" | null;
+
+function parseCommand(text: string | undefined, botUsername: string): ParsedCommand {
+  const match = text?.trim().match(/^\/([a-z0-9_]+)(?:@([a-zA-Z0-9_]+))?(?:\s+(.+))?$/s);
+  if (!match) return null;
+  const [, name, target, argument] = match;
+  if (target && target.toLowerCase() !== botUsername.toLowerCase()) return "ignore";
+  return { name: name.toLowerCase(), argument };
+}
+
+async function guidance(env: TelegramEnv, senderId: string, showHelp: boolean) {
+  const linked = await getLinkBySender(env.DB, "telegram", senderId);
   const website = new URL("/challenges", env.BETTER_AUTH_URL).href;
   const instructions = linked
-    ? `Telegram is connected to Spite Club.\n\nCheck in on the website: ${website}`
+    ? [
+        "Telegram is connected to Spite Club.",
+        "",
+        "Send /checkin or a photo to check in.",
+        "Some Challenges require a photo.",
+        "",
+        `Manage Challenges: ${website}`,
+      ].join("\n")
     : [
         "Connect Telegram to Spite Club",
         `1. Sign in at ${website}`,
@@ -49,47 +50,75 @@ async function guidance(env: Env, senderId: string, showHelp: boolean) {
   return `${instructions}\n\n${showHelp ? commandList : "Send /help to see all commands."}`;
 }
 
-async function replyFor(env: Env, message: z.infer<typeof privateMessage>["message"]) {
-  const externalUserId = String(message.from.id);
-  const [, name, target, argument] =
-    message.text?.trim().match(/^\/([a-z0-9_]+)(?:@([a-zA-Z0-9_]+))?(?:\s+(.+))?$/s) ?? [];
-  if (target && target.toLowerCase() !== env.TELEGRAM_BOT_USERNAME.toLowerCase()) return null;
-  if (name === "help" || (name === "start" && !argument)) {
-    return guidance(env, externalUserId, name === "help");
-  }
-  if (name === "unlink" && !argument) {
-    const link = await env.DB.prepare(`SELECT id, user_id AS userId FROM messaging_link
-      WHERE provider = 'telegram' AND external_user_id = ? AND linked_at < ?`)
-      .bind(externalUserId, (message.date + 1) * 1000)
-      .first<{ id: string; userId: string }>();
-    if (
-      link &&
-      (await disconnectLink(env.DB, { provider: "telegram", userId: link.userId }, link.id))
-    ) {
-      return "Telegram disconnected. Your Challenges and Check-ins are unchanged.";
-    }
-    return "No matching Spite Club connection found.";
-  }
-
-  if (name === "start" && argument && z.uuid().safeParse(argument).success) {
-    const code = await claimLink(
-      env.DB,
-      env.MESSAGING_LINK_SECRET,
-      {
-        provider: "telegram",
-        externalUserId,
-        displayName: message.from.username ? `@${message.from.username}` : null,
-      },
-      argument,
-    );
-    return code
-      ? `Your Spite Club code is ${code}. Enter it in Spite Club within 5 minutes. Never share this code.`
-      : "This link is unavailable. Check your Telegram connection in the Spite Club account menu.";
-  }
-  return "I can help you connect or disconnect Telegram. Send /help for instructions.";
+async function sendReply(
+  env: TelegramEnv,
+  chatId: number | string,
+  reply: TelegramReply,
+): Promise<FlowResult> {
+  const result = await sendMessage(env.TELEGRAM_BOT_TOKEN, chatId, reply);
+  return { retryable: !result.ok && result.retryable };
 }
 
-export async function handleTelegramWebhook(request: Request, env: Env) {
+async function replyFor(env: TelegramEnv, message: TelegramMessage): Promise<FlowResult | null> {
+  if (message.edit_date) return null;
+  const externalUserId = String(message.from.id);
+  const chatId = message.chat.id;
+  const parsed = parseCommand(message.text, env.TELEGRAM_BOT_USERNAME);
+  if (parsed === "ignore") return null;
+
+  if (parsed) {
+    const { name, argument } = parsed;
+    if (name === "help" || (name === "start" && !argument)) {
+      return sendReply(env, chatId, {
+        text: await guidance(env, externalUserId, name === "help"),
+      });
+    }
+    if (name === "unlink" && !argument) {
+      const link = await env.DB.prepare(`SELECT id, user_id AS userId FROM messaging_link
+        WHERE provider = 'telegram' AND external_user_id = ? AND linked_at < ?`)
+        .bind(externalUserId, (message.date + 1) * 1000)
+        .first<{ id: string; userId: string }>();
+      if (
+        link &&
+        (await disconnectLink(env.DB, { provider: "telegram", userId: link.userId }, link.id))
+      ) {
+        return sendReply(env, chatId, {
+          text: "Telegram disconnected. Your Challenges and Check-ins are unchanged.",
+        });
+      }
+      return sendReply(env, chatId, { text: "No matching Spite Club connection found." });
+    }
+    if (name === "start" && argument) {
+      if (!z.uuid().safeParse(argument).success) {
+        return sendReply(env, chatId, {
+          text: "This link is unavailable. Check your Telegram connection in the Spite Club account menu.",
+        });
+      }
+      const code = await claimLink(
+        env.DB,
+        env.MESSAGING_LINK_SECRET,
+        {
+          provider: "telegram",
+          externalUserId,
+          displayName: message.from.username ? `@${message.from.username}` : null,
+        },
+        argument,
+      );
+      return sendReply(env, chatId, {
+        text: code
+          ? `Your Spite Club code is ${code}. Enter it in Spite Club within 5 minutes. Never share this code.`
+          : "This link is unavailable. Check your Telegram connection in the Spite Club account menu.",
+      });
+    }
+    if (name === "checkin") return handleCheckInCommand(env, message);
+    if (name === "cancel") return handleCancelCommand(env, message);
+  }
+
+  if (message.photo || message.document) return handleMediaMessage(env, message);
+  return handleOtherMessage(env, message);
+}
+
+export async function handleTelegramWebhook(request: Request, env: TelegramEnv) {
   if (!env.TELEGRAM_BOT_USERNAME) {
     return new Response(null, { status: 404 });
   }
@@ -99,28 +128,14 @@ export async function handleTelegramWebhook(request: Request, env: Env) {
   ) {
     return new Response(null, { status: 403 });
   }
-  const update = privateMessage.safeParse(await request.json().catch(() => null));
+  const update = telegramUpdateSchema.safeParse(await request.json().catch(() => null));
   if (!update.success) return new Response(null, { status: 204 });
-  const { message } = update.data;
   try {
-    const text = await replyFor(env, message);
-    if (!text) return new Response(null, { status: 204 });
-    const response = await fetch(
-      `https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          chat_id: message.chat.id,
-          text,
-          link_preview_options: { is_disabled: true },
-        }),
-      },
-    );
-    // A blocked bot or deleted chat cannot receive a retry.
-    if (response.status === 429 || response.status >= 500)
-      return new Response(null, { status: 503 });
-    return new Response(null, { status: 204 });
+    const flow =
+      "message" in update.data
+        ? await replyFor(env, update.data.message)
+        : await handleCheckInCallback(env, update.data.callback_query);
+    return new Response(null, { status: flow?.retryable ? 503 : 204 });
   } catch {
     // Telegram can redeliver this update. Never log a token-bearing request URL.
     return new Response(null, { status: 503 });

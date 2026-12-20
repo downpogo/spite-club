@@ -99,6 +99,67 @@ export const challenge = sqliteTable(
   ],
 );
 
+// One unfinished bot interaction per linked chat. Delete when the link or Challenge goes.
+export const messagingInteraction = sqliteTable(
+  "messaging_interaction",
+  {
+    id: text("id").primaryKey(),
+    linkId: text("link_id")
+      .notNull()
+      .references(() => messagingLink.id, { onDelete: "cascade" }),
+    provider: text("provider").notNull(),
+    chatId: text("chat_id").notNull(),
+    state: text("state", {
+      enum: ["awaiting_photo", "awaiting_photo_or_skip", "awaiting_challenge", "awaiting_choice"],
+    }).notNull(),
+    challengeId: text("challenge_id").references(() => challenge.id, { onDelete: "cascade" }),
+    choices: text("choices"),
+    mediaFileId: text("media_file_id"),
+    mediaFileUniqueId: text("media_file_unique_id"),
+    note: text("note"),
+    challengeDate: text("challenge_date").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("messaging_interaction_link_chat_idx").on(table.linkId, table.chatId),
+    index("messaging_interaction_expiry_idx").on(table.expiresAt),
+    check(
+      "messaging_interaction_challenge",
+      sql`(${table.state} in ('awaiting_photo', 'awaiting_photo_or_skip')) = (${table.challengeId} is not null)`,
+    ),
+    check(
+      "messaging_interaction_choices",
+      sql`(${table.state} in ('awaiting_challenge', 'awaiting_choice')) = (${table.choices} is not null)`,
+    ),
+    check(
+      "messaging_interaction_media",
+      sql`(${table.state} = 'awaiting_choice') = (${table.mediaFileId} is not null)`,
+    ),
+    check("messaging_interaction_expiry", sql`${table.expiresAt} > ${table.createdAt}`),
+  ],
+);
+
+// Short-lived dedupe for albums and repeated bot updates.
+export const messagingEvent = sqliteTable(
+  "messaging_event",
+  {
+    id: text("id").primaryKey(),
+    provider: text("provider").notNull(),
+    eventId: text("event_id").notNull(),
+    status: text("status", { enum: ["processing", "done", "failed"] }).notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [
+    uniqueIndex("messaging_event_provider_event_idx").on(table.provider, table.eventId),
+    index("messaging_event_expiry_idx").on(table.createdAt),
+  ],
+);
+
 export const participant = sqliteTable(
   "participant",
   {
