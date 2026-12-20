@@ -73,22 +73,10 @@ export async function configureTelegram(
     ) {
       throw new Error("Telegram did not confirm the webhook.");
     }
-  } else if (!existing.url) {
+  } else if (!existing.url || !hasAllowedUpdates(existing.allowed_updates)) {
+    // Omitting secret_token in setWebhook clears Telegram's stored secret.
+    // Deployments never call setWebhook, so explicit setup must update the webhook.
     return "Awaiting webhook setup";
-  } else if (!hasAllowedUpdates(existing.allowed_updates)) {
-    // The URL already matches this site. Add new update types without moving the webhook.
-    const updated = await telegram<boolean>("setWebhook", {
-      url: endpoint.href,
-      allowed_updates: allowedUpdates,
-    });
-    const confirmed = await webhook();
-    if (
-      updated !== true ||
-      confirmed.url !== endpoint.href ||
-      !hasAllowedUpdates(confirmed.allowed_updates)
-    ) {
-      throw new Error("Telegram did not confirm the webhook updates.");
-    }
   }
 
   async function menuMatches() {
