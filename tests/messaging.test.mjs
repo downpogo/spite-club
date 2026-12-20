@@ -3,6 +3,8 @@ import { globSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { runnerImport } from "vite";
+import { configureTelegram } from "../scripts/telegram-config.ts";
+import { telegramCommands } from "../src/messaging/telegram-commands.ts";
 import {
   beginLink,
   claimLink,
@@ -132,10 +134,11 @@ await test("the webhook rejects missing credentials and respects disabled linkin
   assert.equal((await handleTelegramWebhook(request, disabled)).status, 404);
 });
 
-await test("Telegram ignores groups, verifies the webhook, delivers a code and supports /unlink", async (t) => {
+function botChat(t) {
   const db = database(t);
   const env = {
     DB: db,
+    BETTER_AUTH_URL: "https://spite.example",
     TELEGRAM_BOT_USERNAME: "SpiteClubTestBot",
     TELEGRAM_WEBHOOK_SECRET: crypto.randomUUID(),
     TELEGRAM_BOT_TOKEN: "test",
@@ -162,6 +165,11 @@ await test("Telegram ignores groups, verifies the webhook, delivers a code and s
       }),
       env,
     );
+  return { db, send, messages };
+}
+
+await test("Telegram ignores groups, verifies the webhook, delivers a code and supports /unlink", async (t) => {
+  const { db, send, messages } = botChat(t);
   const { id, token } = await beginLink(db, alex);
   assert.equal((await send(`/start ${token}`, "private", "bad")).status, 403);
   assert.equal((await send(`/start ${token}`, "group")).status, 204);
@@ -172,4 +180,137 @@ await test("Telegram ignores groups, verifies the webhook, delivers a code and s
   assert.equal((await getLink(db, alex)).displayName, null);
   await send("/unlink");
   assert.equal(await getLink(db, alex), null);
+});
+
+await test("private help lists the menu, explains linking and never discloses a pending code", async (t) => {
+  const { db, send, messages } = botChat(t);
+  const { token } = await beginLink(db, alex);
+  const code = await claimLink(db, secret, sender, token);
+  await send("/help", "group");
+  await send("/help@SomeoneElseBot");
+  assert.equal(messages.length, 0);
+  await send("/help@spiteclubTESTbot");
+  const help = messages[0].text;
+  assert.match(help, /Connect Telegram/);
+  assert.match(help, /5 minutes/);
+  assert.ok(!help.includes(token) && !help.includes(code));
+  for (const { command, description } of telegramCommands) {
+    assert.ok(help.includes(`/${command} — ${description}`));
+  }
+  await send("/start");
+  assert.match(messages[1].text, /Connect Telegram/);
+  await send("/checkin");
+  assert.match(messages[2].text, /\/help/);
+  assert.equal(await getLink(db, alex), null);
+});
+
+await test("linked help points to web Check-ins and only an explicit /unlink disconnects", async (t) => {
+  const { db, send, messages } = botChat(t);
+  const { id, token } = await beginLink(db, alex);
+  await send(`/start@SpiteClubTestBot ${token}`);
+  const code = messages[0].text.match(/\d{6}/)[0];
+  await confirmLink(db, secret, alex, id, code);
+  await send("/help");
+  assert.match(messages[1].text, /is connected/);
+  assert.ok(messages[1].text.includes("https://spite.example/challenges"));
+  assert.ok(!messages[1].text.includes("Connect Telegram"));
+  await send("/unlink@OtherBot");
+  await send("/unlink now");
+  assert.ok(await getLink(db, alex));
+  await send("/unlink@SpiteClubTestBot");
+  assert.equal(await getLink(db, alex), null);
+});
+
+const menu = {
+  username: "SpiteClubTestBot",
+  url: "https://spite.example",
+  commands: telegramCommands,
+};
+
+function botApi(t, overrides = {}) {
+  const calls = [];
+  let commands = [];
+  let webhook = endpoint;
+  const methods = {
+    getMe: () => ({ username: menu.username }),
+    getWebhookInfo: () => ({ url: webhook }),
+    setWebhook: (data) => {
+      webhook = data.url;
+      return true;
+    },
+    getMyCommands: () => commands,
+    setMyCommands: (data) => {
+      commands = data.commands;
+      return true;
+    },
+    ...overrides,
+  };
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    const method = new URL(url).pathname.split("/").at(-1);
+    const data = JSON.parse(options.body);
+    calls.push({ method, data });
+    return Response.json({ ok: true, result: methods[method](data) });
+  });
+  return calls;
+}
+
+await test("setup registers the webhook and verifies the private menu; deploy skips unchanged commands", async (t) => {
+  const calls = botApi(t);
+  await configureTelegram(menu, "test", secret);
+  const writes = calls.filter((c) => c.method === "setMyCommands");
+  assert.equal(writes.length, 1);
+  assert.deepEqual(writes[0].data, {
+    commands: telegramCommands,
+    scope: { type: "all_private_chats" },
+    language_code: "",
+  });
+  assert.equal(calls.at(-1).method, "getMyCommands");
+  calls.length = 0;
+  await configureTelegram(menu, "test");
+  assert.deepEqual(
+    calls.map((c) => c.method),
+    ["getMe", "getWebhookInfo", "getMyCommands"],
+  );
+});
+
+await test("sync removes obsolete commands without changing the webhook", async (t) => {
+  const calls = botApi(t);
+  const obsolete = { command: "old", description: "Retired command" };
+  await configureTelegram({ ...menu, commands: [...telegramCommands, obsolete] }, "test");
+  calls.length = 0;
+  await configureTelegram(menu, "test");
+  assert.deepEqual(
+    calls.filter((call) => call.method.startsWith("set")).map((call) => call.method),
+    ["setMyCommands"],
+  );
+  assert.deepEqual(
+    calls.find((call) => call.method === "setMyCommands").data.commands,
+    telegramCommands,
+  );
+  assert.equal(await configureTelegram(menu, "test"), "Commands already in sync");
+});
+
+await test("a deployment cannot change another site's bot menu or webhook", async (t) => {
+  const calls = botApi(t);
+  await assert.rejects(configureTelegram({ ...menu, username: "OtherBot" }, "test"), /username/);
+  await assert.rejects(
+    configureTelegram({ ...menu, url: "https://other.example" }, "test"),
+    /another webhook/,
+  );
+  assert.ok(!calls.some((c) => c.method.startsWith("set")));
+});
+
+await test("a deployment waits for explicit webhook setup", async (t) => {
+  const calls = botApi(t, { getWebhookInfo: () => ({ url: "" }) });
+  await configureTelegram(menu, "test");
+  assert.deepEqual(
+    calls.map((c) => c.method),
+    ["getMe", "getWebhookInfo"],
+  );
+});
+
+await test("menu sync fails if Telegram returns the wrong command order after updating", async (t) => {
+  const calls = botApi(t, { getMyCommands: () => [...telegramCommands].reverse() });
+  await assert.rejects(configureTelegram(menu, "test"), /did not confirm/);
+  assert.equal(calls.filter((c) => c.method === "setMyCommands").length, 1);
 });

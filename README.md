@@ -17,9 +17,19 @@ Use **Account menu → Connect Telegram**. Open the bot and tap **Start**. Enter
 2. Set `TELEGRAM_BOT_USERNAME` without `@` and `TELEGRAM_BOT_TOKEN` in `.env`. Leave the username empty to disable the integration.
 3. Run `pnpm telegram:setup` with Node 24 to generate `MESSAGING_LINK_SECRET` and `TELEGRAM_WEBHOOK_SECRET`. Keep these values private and stable per stage.
 4. Deploy the Alchemy stack to the intended stage. Copy the website `url` from the deployment output.
-5. Run `pnpm telegram:setup https://<website-host>` with that stage’s `.env`. The script checks the bot username and registers `/api/telegram` on the website Worker. It refuses to replace another webhook.
+5. Run `pnpm telegram:setup https://<website-host>` with that stage’s `.env`. The script checks the bot username, registers `/api/telegram` and syncs the private chat menu. It refuses to replace another webhook.
 
 For development, `pnpm dev` serves the app and webhook on port 1337. Telegram needs public HTTPS to reach the Worker. Run `pnpm test:messaging` for offline tests with SQLite and simulated updates.
+
+### Telegram commands
+
+Send `/start` to check your connection. Send `/help` for linking instructions or a link to your Challenges. `/unlink` disconnects immediately.
+
+Edit the [command list](src/messaging/telegram-commands.ts) and [handler](src/messaging/telegram.server.ts) together. The list supplies the `/help` reply and Telegram menu. To retire a command, remove it from both files. Telegram can still send a typed command after it leaves the menu.
+
+Run `pnpm run deploy --stage prod` to publish changes. When the command list changes, Alchemy replaces the private chat menu after the Worker deploys. It checks the bot username and webhook URL first. Local development and plans do not update Telegram.
+
+Run `pnpm telegram:commands https://<website-host>` to repair menu changes without registering the webhook again. The script manages the fallback menu for private chats. [Chat and language overrides](docs/research/telegram-commands.md) can take precedence.
 
 ## Screenshots
 

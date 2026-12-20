@@ -3,6 +3,8 @@ import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
+import { configureTelegram, type TelegramMenu } from "./scripts/telegram-config";
+import { telegramCommands } from "./src/messaging/telegram-commands";
 
 function optionalSecret(name: string) {
   return Config.Redacted(name).pipe(Config.withDefault(Redacted.make("")));
@@ -57,12 +59,20 @@ export default Alchemy.Stack(
     if (!/^[a-zA-Z0-9_]{2,29}bot$/i.test(username)) {
       return yield* Effect.die(new Error("Set TELEGRAM_BOT_USERNAME without the @ prefix."));
     }
+    const token = yield* botToken;
     if (
       Redacted.value(yield* linkSecret).length < 32 ||
       Redacted.value(yield* webhookSecret).length < 32 ||
-      !Redacted.value(yield* botToken)
+      !Redacted.value(token)
     ) {
       return yield* Effect.die(new Error("Configure the Telegram bot and linking secrets first."));
+    }
+    if (!(yield* Alchemy.ALCHEMY_DEV)) {
+      // Alchemy persists action inputs. Only capture the secret in the runner.
+      const syncMenu = Alchemy.Action("TelegramCommands", (menu: TelegramMenu) =>
+        Effect.tryPromise(() => configureTelegram(menu, Redacted.value(token))),
+      );
+      yield* syncMenu({ username, url: website.url, commands: telegramCommands });
     }
     return { url: website.url };
   }),

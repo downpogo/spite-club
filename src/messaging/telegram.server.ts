@@ -1,9 +1,11 @@
 import { z } from "zod";
 import { claimLink, disconnectLink } from "./links";
+import { telegramCommands } from "./telegram-commands";
 
 type Env = Pick<
   Cloudflare.Env,
   | "DB"
+  | "BETTER_AUTH_URL"
   | "TELEGRAM_BOT_USERNAME"
   | "TELEGRAM_BOT_TOKEN"
   | "TELEGRAM_WEBHOOK_SECRET"
@@ -23,10 +25,39 @@ const privateMessage = z.object({
   }),
 });
 
+const commandList = telegramCommands
+  .map(({ command, description }) => `/${command} — ${description}`)
+  .join("\n");
+
+async function guidance(env: Env, senderId: string, showHelp: boolean) {
+  const linked = await env.DB.prepare(
+    "SELECT 1 FROM messaging_link WHERE provider = 'telegram' AND external_user_id = ?",
+  )
+    .bind(senderId)
+    .first();
+  const website = new URL("/challenges", env.BETTER_AUTH_URL).href;
+  const instructions = linked
+    ? `Telegram is connected to Spite Club.\n\nCheck in on the website: ${website}`
+    : [
+        "Connect Telegram to Spite Club",
+        `1. Sign in at ${website}`,
+        "2. Select Connect Telegram in your account menu.",
+        "3. Open Telegram and tap Start. Enter the 6-digit code in Spite Club.",
+        "",
+        "The link expires in 5 minutes. Keep your code private.",
+      ].join("\n");
+  return `${instructions}\n\n${showHelp ? commandList : "Send /help to see all commands."}`;
+}
+
 async function replyFor(env: Env, message: z.infer<typeof privateMessage>["message"]) {
   const externalUserId = String(message.from.id);
-  const command = message.text?.trim();
-  if (command === "/unlink") {
+  const [, name, target, argument] =
+    message.text?.trim().match(/^\/([a-z0-9_]+)(?:@([a-zA-Z0-9_]+))?(?:\s+(.+))?$/s) ?? [];
+  if (target && target.toLowerCase() !== env.TELEGRAM_BOT_USERNAME.toLowerCase()) return null;
+  if (name === "help" || (name === "start" && !argument)) {
+    return guidance(env, externalUserId, name === "help");
+  }
+  if (name === "unlink" && !argument) {
     const link = await env.DB.prepare(`SELECT id, user_id AS userId FROM messaging_link
       WHERE provider = 'telegram' AND external_user_id = ? AND linked_at < ?`)
       .bind(externalUserId, (message.date + 1) * 1000)
@@ -40,8 +71,7 @@ async function replyFor(env: Env, message: z.infer<typeof privateMessage>["messa
     return "No matching Spite Club connection found.";
   }
 
-  const token = command?.match(/^\/start ([a-f0-9-]{36})$/)?.[1];
-  if (token) {
+  if (name === "start" && argument && z.uuid().safeParse(argument).success) {
     const code = await claimLink(
       env.DB,
       env.MESSAGING_LINK_SECRET,
@@ -50,13 +80,13 @@ async function replyFor(env: Env, message: z.infer<typeof privateMessage>["messa
         externalUserId,
         displayName: message.from.username ? `@${message.from.username}` : null,
       },
-      token,
+      argument,
     );
     return code
       ? `Your Spite Club code is ${code}. Enter it in Spite Club within 5 minutes. Never share this code.`
       : "This link is unavailable. Check your Telegram connection in the Spite Club account menu.";
   }
-  return "To connect, select Connect Telegram in your Spite Club account menu. To disconnect, send /unlink.";
+  return "I can help you connect or disconnect Telegram. Send /help for instructions.";
 }
 
 export async function handleTelegramWebhook(request: Request, env: Env) {
@@ -74,12 +104,17 @@ export async function handleTelegramWebhook(request: Request, env: Env) {
   const { message } = update.data;
   try {
     const text = await replyFor(env, message);
+    if (!text) return new Response(null, { status: 204 });
     const response = await fetch(
       `https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chat_id: message.chat.id, text }),
+        body: JSON.stringify({
+          chat_id: message.chat.id,
+          text,
+          link_preview_options: { is_disabled: true },
+        }),
       },
     );
     // A blocked bot or deleted chat cannot receive a retry.

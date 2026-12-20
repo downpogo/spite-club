@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit",
     "test:messaging": "node --test tests/messaging.test.mjs",
     "telegram:setup": "node --env-file=.env scripts/telegram.mjs",
+    "telegram:commands": "node --env-file=.env scripts/telegram.mjs --commands-only",
     "deploy": "alchemy deploy",
     "prepare": "husky"
   },
