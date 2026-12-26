@@ -30,6 +30,9 @@ export const Website = Cloudflare.Website.Vite(
   Effect.map(Alchemy.Stage, (stage) => ({
     name:
       stage === "prod" ? "spite-club" : `spite-club-${stage.toLowerCase().replaceAll("_", "-")}`,
+    ...(stage === "prod" && {
+      domain: { name: "spite-club.downpogo.com", zoneName: "downpogo.com" },
+    }),
     dev: { port: 1337, strictPort: true },
     env: {
       DB: Database,

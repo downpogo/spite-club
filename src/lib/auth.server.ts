@@ -11,7 +11,11 @@ export function getAuth() {
     baseURL: env.BETTER_AUTH_URL,
     secret: env.BETTER_AUTH_SECRET,
     database: drizzleAdapter(drizzle(env.DB), { provider: "sqlite", schema }),
-    advanced: { cookiePrefix: "spite-club" },
+    advanced: {
+      cookiePrefix: "spite-club",
+      // Host-only cookies: never share them with other downpogo.com apps.
+      crossSubDomainCookies: { enabled: false },
+    },
     account: { encryptOAuthTokens: true },
     socialProviders: {
       google: {
