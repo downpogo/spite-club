@@ -32,6 +32,7 @@ export const Website = Cloudflare.Website.Vite(
       stage === "prod" ? "spite-club" : `spite-club-${stage.toLowerCase().replaceAll("_", "-")}`,
     ...(stage === "prod" && {
       domain: { name: "spite-club.downpogo.com", zoneName: "downpogo.com" },
+      workersDev: false,
     }),
     dev: { port: 1337, strictPort: true },
     env: {
