@@ -236,10 +236,10 @@ const menu = {
   commands: telegramCommands,
 };
 
-function botApi(t, overrides = {}) {
+function botApi(t, { initialWebhook = endpoint, ...overrides } = {}) {
   const calls = [];
   let commands = [];
-  let webhook = endpoint;
+  let webhook = initialWebhook;
   let allowedUpdates = ["message", "callback_query"];
   const methods = {
     getMe: () => ({ username: menu.username }),
@@ -359,6 +359,15 @@ await test("a deployment cannot change another site's bot menu or webhook", asyn
     /another webhook/,
   );
   assert.ok(!calls.some((c) => c.method.startsWith("set")));
+});
+
+await test("explicit setup moves the webhook to the supplied site", async (t) => {
+  const calls = botApi(t, { initialWebhook: "https://old.example/api/telegram" });
+  await configureTelegram(menu, "test", secret);
+  assert.deepEqual(
+    calls.filter((call) => call.method === "setWebhook").map((call) => call.data),
+    [{ url: endpoint, secret_token: secret, allowed_updates: ["message", "callback_query"] }],
+  );
 });
 
 await test("a deployment waits for explicit webhook setup", async (t) => {

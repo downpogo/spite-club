@@ -78,7 +78,7 @@ export async function configureTelegram(
   }
   const webhook = () => telegram<{ url: string; allowed_updates?: string[] }>("getWebhookInfo");
   const existing = await webhook();
-  if (existing.url && existing.url !== endpoint.href) {
+  if (!webhookSecret && existing.url && existing.url !== endpoint.href) {
     throw new Error(
       "This bot already uses another webhook. Use a separate bot for this deployment.",
     );
